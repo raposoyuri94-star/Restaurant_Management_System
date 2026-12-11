@@ -1,0 +1,192 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { connect, hash, verify, UserError } from '../lib/db.ts';
+import { book, checkAvailability, daySlots, assignTable, setStatus, getRestaurant, getHours, bookable } from '../lib/booking.ts';
+import { createRestaurant, saveSetup, choosePlan, setSubscriptionStatus, advanceOnboarding, addTable, removeTable } from '../lib/restaurants.ts';
+
+const NOW = new Date(2099, 0, 1, 10, 0); // Thursday 1 Jan 2099, 10:00 local
+const DATE = '2099-01-02';
+const rules = { slot_interval: 30, seating_minutes: 90, max_party: 8, max_days_ahead: 60, min_notice_minutes: 60 };
+
+/** A fully onboarded, subscribed restaurant open 17:00–22:00 daily with the given tables. */
+function restaurant(db: DatabaseSync, email: string, capacities: number[]) {
+  const id = createRestaurant(db, { name: email.split('@')[0], email, password: 'a-long-password' });
+  db.prepare('DELETE FROM tables WHERE restaurant_id=?').run(id);
+  capacities.forEach((c, i) => db.prepare('INSERT INTO tables(restaurant_id,name,capacity) VALUES(?,?,?)').run(id, `T${i + 1}`, c));
+  saveSetup(db, id, Array.from({ length: 7 }, (_, weekday) => ({ weekday, open: '17:00', close: '22:00' })), rules, 'test');
+  choosePlan(db, id, 'starter', 'test');
+  setSubscriptionStatus(db, id, 'active', 'test');
+  advanceOnboarding(db, id, 'profile', 'done');
+  return id;
+}
+const guest = { name: 'Ana', email: 'ana@example.com', date: DATE, time: '18:00', guests: 2 };
+
+test('bookings respect tenants, capacity, overlap and freed tables', () => {
+  const db = connect(':memory:');
+  const one = restaurant(db, 'one@example.com', [2]);
+  const two = restaurant(db, 'two@example.com', [4]);
+  const first = book(db, one, guest, NOW);
+  assert.match(first.code, /^[A-Z2-9]{10}$/);
+  assert.throws(() => book(db, one, { ...guest, time: '19:00' }, NOW), /No table/); // overlaps 18:00–19:30
+  assert.throws(() => book(db, one, { ...guest, time: '17:00' }, NOW), /No table/); // 17:00–18:30 overlaps
+  assert.doesNotThrow(() => book(db, two, guest, NOW)); // other restaurant unaffected
+  assert.doesNotThrow(() => book(db, one, { ...guest, time: '19:30' }, NOW)); // back-to-back is fine
+  assert.throws(() => book(db, one, { ...guest, guests: 3, time: '20:30' }, NOW), /No table/); // too big for a 2-top
+  assert.ok(setStatus(db, one, first.id, 'cancelled', 'staff'));
+  assert.doesNotThrow(() => book(db, one, guest, NOW)); // cancelled booking released the table
+  db.close();
+});
+
+test('invalid requests are rejected with user-facing errors', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2]);
+  for (const bad of [{ date: '2099-02-30' }, { guests: -1 }, { guests: 9 }, { time: '4pm' }, { email: 'nope' }, { name: ' ' }]) {
+    assert.throws(() => book(db, id, { ...guest, ...bad }, NOW), UserError);
+  }
+  assert.throws(() => book(db, id, { ...guest, date: '2098-12-31' }, NOW), /passed/);
+  assert.throws(() => book(db, id, { ...guest, time: '21:00' }, NOW), /isn’t available/); // 21:00 + 90 min > 22:00 close
+  assert.throws(() => book(db, id, { ...guest, date: '2099-06-01' }, NOW), /days ahead/);
+  db.close();
+});
+
+test('slots follow opening hours, minimum notice and closed days', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2]);
+  const r = getRestaurant(db, 'id', id)!;
+  assert.deepEqual(daySlots(r, getHours(db, id), DATE, NOW), ['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']);
+  assert.deepEqual(daySlots(r, getHours(db, id), '2099-01-01', new Date(2099, 0, 1, 18, 10)), ['19:30', '20:00', '20:30']); // 60-min notice
+  saveSetup(db, id, [{ weekday: 1, open: '12:00', close: '15:00' }], rules, 'test'); // Mondays only
+  assert.deepEqual(daySlots(r, getHours(db, id), DATE, NOW), []); // DATE is a Friday
+  db.close();
+});
+
+test('unavailable times offer the nearest alternatives, then the next open day', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2]);
+  const r = getRestaurant(db, 'id', id)!;
+  book(db, id, { ...guest, time: '18:30' }, NOW); // holds 17:30 → 19:30 starts
+  const res = checkAvailability(db, r, getHours(db, id), { date: DATE, time: '18:30', guests: 2 }, NOW);
+  assert.equal(res.available, false);
+  if (!res.available) assert.deepEqual(res.alternatives.map(a => a.time), ['17:00', '20:00', '20:30']);
+  ['17:00', '20:00'].forEach(time => book(db, id, { ...guest, time }, NOW));
+  const full = checkAvailability(db, r, getHours(db, id), { date: DATE, time: '19:00', guests: 2 }, NOW);
+  if (full.available) assert.fail('day should be full');
+  assert.equal(full.alternatives[0].date, '2099-01-03');
+  assert.equal(full.alternatives.length, 3);
+  db.close();
+});
+
+test('closed days explain why and point to the next open day', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2]);
+  saveSetup(db, id, [{ weekday: 1, open: '12:00', close: '15:00' }], rules, 'test'); // Mondays only
+  const r = getRestaurant(db, 'id', id)!;
+  const res = checkAvailability(db, r, getHours(db, id), { date: DATE, time: '13:00', guests: 2 }, NOW);
+  if (res.available) assert.fail('closed');
+  assert.match(res.reason, /closed/);
+  assert.deepEqual(res.alternatives.map(a => a.date), ['2099-01-05', '2099-01-05', '2099-01-05']);
+  db.close();
+});
+
+test('online booking stops when the subscription is inactive or the account is suspended', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2]);
+  setSubscriptionStatus(db, id, 'past_due', 'admin');
+  assert.throws(() => book(db, id, guest, NOW), /isn’t taking online bookings/);
+  setSubscriptionStatus(db, id, 'active', 'admin');
+  db.prepare("UPDATE restaurants SET status='suspended' WHERE id=?").run(id);
+  assert.equal(bookable(db, getRestaurant(db, 'id', id)!).ok, false);
+  assert.throws(() => book(db, id, guest, NOW), /isn’t taking online bookings/);
+  db.close();
+});
+
+test('staff assign tables within capacity and without clashes', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2, 2, 6]);
+  const [t1, t2, t6] = (db.prepare('SELECT id FROM tables WHERE restaurant_id=? ORDER BY id').all(id) as { id: number }[]).map(t => t.id);
+  const a = book(db, id, guest, NOW);
+  const b = book(db, id, guest, NOW);
+  assert.throws(() => assignTable(db, id, a.id, t2, 'staff'), /already booked/);
+  assignTable(db, id, b.id, t6, 'staff');
+  assignTable(db, id, a.id, t2, 'staff');
+  assert.equal((db.prepare('SELECT table_id FROM reservations WHERE id=?').get(a.id) as { table_id: number }).table_id, t2);
+  const big = book(db, id, { ...guest, guests: 5, time: '20:00' }, NOW);
+  assert.throws(() => assignTable(db, id, big.id, t1, 'staff'), /seats 2/);
+  const other = restaurant(db, 'x@example.com', [2]);
+  assert.throws(() => assignTable(db, other, a.id, t1, 'staff'), /not found/); // tenant boundary
+  db.close();
+});
+
+test('booking outcomes follow the allowed transitions', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2]);
+  const a = book(db, id, guest, NOW);
+  assert.equal(setStatus(db, id, a.id, 'completed', 'staff'), false); // must be seated first
+  assert.ok(setStatus(db, id, a.id, 'seated', 'staff'));
+  assert.equal(setStatus(db, id, a.id, 'no_show', 'staff'), false);
+  assert.ok(setStatus(db, id, a.id, 'completed', 'staff'));
+  assert.doesNotThrow(() => book(db, id, guest, NOW)); // completed visit frees the table
+  const b = book(db, id, { ...guest, time: '20:00' }, NOW);
+  assert.ok(setStatus(db, id, b.id, 'no_show', 'staff'));
+  assert.throws(() => setStatus(db, id, b.id, 'deleted', 'staff'), UserError);
+  db.close();
+});
+
+test('confirmation is queued and activity is logged', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2]);
+  const { id: res, code } = book(db, id, guest, NOW);
+  const note = db.prepare('SELECT recipient,status,body FROM notifications WHERE reservation_id=?').get(res) as { recipient: string; status: string; body: string };
+  assert.equal(note.recipient, 'ana@example.com');
+  assert.equal(note.status, 'queued');
+  assert.match(note.body, new RegExp(code));
+  const actions = (db.prepare('SELECT action FROM activity WHERE restaurant_id=? ORDER BY id').all(id) as { action: string }[]).map(a => a.action);
+  assert.deepEqual(actions, ['restaurant.signed_up', 'restaurant.setup_updated', 'subscription.plan_chosen', 'subscription.active', 'reservation.created']);
+  db.close();
+});
+
+test('plan limits and table removal', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', Array(10).fill(2));
+  assert.throws(() => addTable(db, id, 'Patio', 4, 'owner'), /up to 10 tables/);
+  assert.throws(() => choosePlan(db, id, 'nope', 'owner'), /Choose a plan/);
+  choosePlan(db, id, 'growth', 'owner');
+  addTable(db, id, 'Patio', 4, 'owner');
+  assert.throws(() => choosePlan(db, id, 'starter', 'owner'), /you have 11/);
+  const patio = (db.prepare("SELECT id FROM tables WHERE name='Patio'").get() as { id: number }).id;
+  removeTable(db, id, patio, 'owner');
+  assert.throws(() => removeTable(db, id, patio, 'owner'), /not found/);
+  db.close();
+});
+
+test('a database from the previous version upgrades in place', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'nexzo-'));
+  const file = path.join(dir, 'old.sqlite');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE restaurants(id INTEGER PRIMARY KEY, name TEXT NOT NULL, slug TEXT UNIQUE NOT NULL, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL);
+    CREATE TABLE tables(id INTEGER PRIMARY KEY, restaurant_id INTEGER NOT NULL REFERENCES restaurants(id), name TEXT NOT NULL, capacity INTEGER NOT NULL CHECK(capacity>0));
+    CREATE TABLE reservations(id INTEGER PRIMARY KEY, restaurant_id INTEGER NOT NULL REFERENCES restaurants(id), table_id INTEGER NOT NULL REFERENCES tables(id), name TEXT NOT NULL, email TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, guests INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'confirmed');
+    INSERT INTO restaurants VALUES(1,'Old','old','old@example.com','x');
+    INSERT INTO tables VALUES(1,1,'Table 1',2);
+    INSERT INTO reservations(restaurant_id,table_id,name,email,date,time,guests) VALUES(1,1,'Guest','g@example.com','2099-01-02','18:00',2);`);
+  old.close();
+  const db = connect(file);
+  const r = getRestaurant(db, 'id', 1)!;
+  assert.equal(r.onboarding, 'profile'); // existing owners are walked through the new setup
+  assert.equal(r.seating_minutes, 90);
+  const res = db.prepare('SELECT duration,phone,code FROM reservations WHERE id=1').get() as { duration: number; phone: string; code: string | null };
+  assert.deepEqual({ ...res }, { duration: 90, phone: '', code: null });
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('passwords are salted and verified', () => {
+  const value = hash('a-long-password');
+  assert.ok(verify('a-long-password', value));
+  assert.ok(!verify('wrong-password', value));
+  assert.notEqual(value, hash('a-long-password'));
+});
