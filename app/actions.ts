@@ -1,0 +1,157 @@
+'use server';
+import { redirect } from 'next/navigation';
+import { database, verify, message, type Hours, type Restaurant } from '../lib/db.ts';
+import { startSession, endSession, requireRestaurant } from '../lib/auth.ts';
+import { book, assignTable, setStatus, getRestaurant, getSubscription } from '../lib/booking.ts';
+import { createRestaurant, validateCredentials, advanceOnboarding, saveProfile, saveSetup, addTable, removeTable, choosePlan, setSubscriptionStatus } from '../lib/restaurants.ts';
+
+const field = (f: FormData, name: string) => String(f.get(name) ?? '').trim();
+const int = (f: FormData, name: string) => Number(field(f, name));
+
+/** Only same-site relative paths, so a forged `back` field can't redirect off-site. */
+function safePath(value: string, fallback: string) {
+  return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : fallback;
+}
+function withParams(path: string, params: Record<string, string>) {
+  const [base, query = ''] = path.split('?');
+  const search = new URLSearchParams(query);
+  for (const key of ['error', 'saved']) search.delete(key);
+  for (const [k, v] of Object.entries(params)) search.set(k, v);
+  const s = search.toString();
+  return s ? `${base}?${s}` : base;
+}
+/** Runs a mutation, then redirects back with `saved` or `error`. (redirect() must stay outside try/catch.) */
+async function attempt(back: string, work: () => void | string, savedKey = '1'): Promise<never> {
+  let target: string;
+  try {
+    const next = work();
+    target = typeof next === 'string' ? next : withParams(back, { saved: savedKey });
+  } catch (e) {
+    target = withParams(back, { error: message(e, 'Something went wrong. Please try again.') });
+  }
+  redirect(target);
+}
+
+// ---------- account ----------
+export async function signup(form: FormData) {
+  const email = field(form, 'email').toLowerCase();
+  let error = '';
+  try {
+    const id = createRestaurant(database(), { name: field(form, 'name'), email, password: field(form, 'password') });
+    await startSession('owner', id);
+  } catch (e) { error = message(e, 'Unable to create account.'); }
+  redirect(error ? '/?mode=signup&error=' + encodeURIComponent(error) : '/onboarding');
+}
+
+export async function login(form: FormData) {
+  const email = field(form, 'email').toLowerCase(), password = field(form, 'password');
+  let error = '';
+  try {
+    validateCredentials(email, password);
+    const r = database().prepare('SELECT id,password FROM restaurants WHERE email=?').get(email) as Pick<Restaurant, 'id' | 'password'> | undefined;
+    if (!r || !verify(password, r.password)) error = 'Email or password is incorrect.';
+    else await startSession('owner', r.id);
+  } catch (e) { error = message(e, 'Unable to sign in.'); }
+  redirect(error ? '/?error=' + encodeURIComponent(error) : '/dashboard');
+}
+
+export async function logout() {
+  await endSession('owner');
+  redirect('/');
+}
+
+// ---------- onboarding & settings ----------
+export async function saveProfileAction(form: FormData) {
+  const r = await requireRestaurant();
+  const back = safePath(field(form, 'back'), '/onboarding');
+  await attempt(back, () => {
+    saveProfile(database(), r.id, { name: field(form, 'name'), phone: field(form, 'phone'), address: field(form, 'address'), website: field(form, 'website') }, r.email);
+    if (r.onboarding !== 'done') { advanceOnboarding(database(), r.id, r.onboarding, 'setup'); return '/onboarding?step=setup'; }
+  }, 'profile');
+}
+
+export async function saveSetupAction(form: FormData) {
+  const r = await requireRestaurant();
+  const back = safePath(field(form, 'back'), '/onboarding?step=setup');
+  const hours: Hours[] = [];
+  for (let weekday = 0; weekday < 7; weekday++) {
+    if (form.get(`day_${weekday}`) === 'on') hours.push({ weekday, open: field(form, `open_${weekday}`), close: field(form, `close_${weekday}`) });
+  }
+  const rules = {
+    slot_interval: int(form, 'slot_interval'), seating_minutes: int(form, 'seating_minutes'), max_party: int(form, 'max_party'),
+    max_days_ahead: int(form, 'max_days_ahead'), min_notice_minutes: int(form, 'min_notice_minutes'),
+  };
+  await attempt(back, () => {
+    saveSetup(database(), r.id, hours, rules, r.email);
+    if (r.onboarding !== 'done') { advanceOnboarding(database(), r.id, r.onboarding, 'plan'); return '/onboarding?step=plan'; }
+  }, 'setup');
+}
+
+export async function addTableAction(form: FormData) {
+  const r = await requireRestaurant();
+  await attempt(safePath(field(form, 'back'), '/dashboard/settings'), () => addTable(database(), r.id, field(form, 'name'), int(form, 'capacity'), r.email), 'table');
+}
+
+export async function removeTableAction(form: FormData) {
+  const r = await requireRestaurant();
+  await attempt(safePath(field(form, 'back'), '/dashboard/settings'), () => removeTable(database(), r.id, int(form, 'id'), r.email), 'table');
+}
+
+// ---------- subscription ----------
+export async function choosePlanAction(form: FormData) {
+  const r = await requireRestaurant();
+  await attempt(safePath(field(form, 'back'), '/dashboard/subscription'), () => {
+    choosePlan(database(), r.id, field(form, 'plan'), r.email);
+    if (r.onboarding !== 'done') { advanceOnboarding(database(), r.id, r.onboarding, 'activate'); return '/onboarding?step=activate'; }
+  }, 'plan');
+}
+
+export async function activateSubscriptionAction() {
+  const r = await requireRestaurant();
+  await attempt('/onboarding?step=activate', () => {
+    setSubscriptionStatus(database(), r.id, 'active', r.email);
+    advanceOnboarding(database(), r.id, r.onboarding, 'done');
+    return '/dashboard?welcome=1';
+  });
+}
+
+/** Owners may cancel or resume their own subscription; other statuses are set by the platform admin. */
+export async function ownerSubscriptionAction(form: FormData) {
+  const r = await requireRestaurant();
+  const status = field(form, 'status');
+  await attempt('/dashboard/subscription', () => {
+    if (status !== 'cancelled' && status !== 'active') throw new Error('Not allowed');
+    if (status === 'active' && getSubscription(database(), r.id)?.status !== 'cancelled') throw new Error('Not allowed');
+    setSubscriptionStatus(database(), r.id, status, r.email);
+  }, 'subscription');
+}
+
+// ---------- reservations (staff) ----------
+export async function updateReservationAction(form: FormData) {
+  const r = await requireRestaurant();
+  await attempt(safePath(field(form, 'back'), '/dashboard'), () => { setStatus(database(), r.id, int(form, 'id'), field(form, 'status'), r.email); }, 'reservation');
+}
+
+export async function assignTableAction(form: FormData) {
+  const r = await requireRestaurant();
+  await attempt(safePath(field(form, 'back'), '/dashboard'), () => assignTable(database(), r.id, int(form, 'id'), int(form, 'table'), r.email), 'reservation');
+}
+
+// ---------- public booking ----------
+export async function reserveAction(form: FormData) {
+  const slug = field(form, 'slug');
+  const surface = field(form, 'surface') === 'embed' ? 'embed' : 'book';
+  const base = `/${surface}/${encodeURIComponent(slug)}`;
+  const request = { date: field(form, 'date'), time: field(form, 'time'), guests: int(form, 'guests') };
+  let target: string;
+  try {
+    const restaurant = getRestaurant(database(), 'slug', slug);
+    if (!restaurant) throw new Error('missing');
+    const { code } = book(database(), restaurant.id, { ...request, name: field(form, 'name'), email: field(form, 'email'), phone: field(form, 'phone'), notes: field(form, 'notes') });
+    target = `${base}?ref=${code}`;
+  } catch (e) {
+    const params = new URLSearchParams({ date: request.date, time: request.time, guests: String(request.guests), error: message(e, 'We couldn’t complete your booking. Please try again.') });
+    target = `${base}?${params}`;
+  }
+  redirect(target);
+}

@@ -1,0 +1,38 @@
+{
+  "name": "restaurant_management_system",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --experimental-strip-types --test --test-isolation=none tests/*.test.ts",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "admin:create": "node --experimental-strip-types scripts/create-admin.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raposoyuri94-star/Restaurant_Management_System.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/raposoyuri94-star/Restaurant_Management_System/issues"
+  },
+  "homepage": "https://github.com/raposoyuri94-star/Restaurant_Management_System#readme",
+  "dependencies": {
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
