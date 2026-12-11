@@ -10,6 +10,10 @@
   --line: #e5e8ef;
   --surface: #f6f7fb;
   --white: #fff;
+  --black: #050505;
+  --black-raised: #141518;
+  --black-line: #2a2b30;
+  --black-muted: #a2a7b4;
   --green: #12805c;
   --green-light: #e7f6ef;
   --amber: #9a6100;
@@ -174,7 +178,7 @@ label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--
 .onboarding-card .actions { margin-top: 24px; }
 
 /* ---------- workspace shell ---------- */
-.workspace { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; background: linear-gradient(90deg, var(--white) 259px, var(--line) 259px 260px, transparent 260px); }
+.workspace { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; background: linear-gradient(90deg, var(--black) 260px, transparent 260px); }
 .workspace > aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 26px; padding: 26px 18px; background: var(--white); border-right: 1px solid var(--line); }
 .workspace > aside .brand-wordmark { font-size: 25px; }
 .restaurant { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-m); background: var(--surface); }
@@ -297,6 +301,31 @@ td small.confirmation { color: var(--green); }
 .tag.reservation { background: var(--green-light); color: var(--green); }
 .tag.restaurant { background: var(--amber-light); color: var(--amber); }
 
+/* ---------- black tone (as on the Nexzo agency site) ---------- */
+.intro, .workspace > aside, .topbar { background: var(--black); color: var(--white); border-color: var(--black-line); }
+:is(.intro, .workspace > aside, .topbar) .brand, :is(.intro, .workspace > aside, .topbar) .brand:hover { color: var(--white); }
+:is(.intro, .workspace > aside, .topbar) .brand-product { background: rgba(51, 88, 255, .18); color: #8ea2ff; }
+:is(.intro, .workspace > aside) .credit { color: var(--black-muted); }
+:is(.intro, .workspace > aside) .credit a { color: var(--white); }
+.intro h1 { color: var(--white); }
+.intro .eyebrow { color: #8ea2ff; }
+.intro .lead, .intro .how span, .intro .from { color: var(--black-muted); }
+.intro .how li::before { background: var(--black-raised); color: #8ea2ff; border: 1px solid var(--black-line); }
+.intro .from strong { color: var(--white); }
+.workspace > aside .restaurant { background: var(--black-raised); border: 1px solid var(--black-line); }
+.workspace > aside .restaurant strong { color: var(--white); }
+.workspace > aside .restaurant small, .workspace > aside small.subtle { color: var(--black-muted); }
+.workspace aside nav a { color: var(--black-muted); }
+.workspace aside nav a:hover { background: var(--black-raised); color: var(--white); }
+.workspace aside nav a.selected { background: var(--blue); color: var(--white); }
+:is(.workspace > aside, .topbar) button.secondary { background: transparent; color: var(--white); border-color: var(--black-line); }
+:is(.workspace > aside, .topbar) button.secondary:hover { border-color: var(--white); }
+.topbar button.text-button { color: var(--white); }
+.topbar button.text-button:hover { background: var(--black-raised); }
+.page-header .button:not(.secondary) { background: var(--black); border-color: var(--black); }
+.page-header .button:not(.secondary):hover { background: var(--blue); border-color: var(--blue); }
+.code-block { background: var(--black); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {
   .stats { grid-template-columns: repeat(2, 1fr); }
@@ -308,7 +337,7 @@ td small.confirmation { color: var(--green); }
   .welcome { grid-template-columns: 1fr; }
   .intro { border-right: 0; border-bottom: 1px solid var(--line); padding: 28px 22px; gap: 32px; }
   .workspace { grid-template-columns: 1fr; background: none; }
-  .workspace > aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .workspace > aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-right: 0; border-bottom: 1px solid var(--black-line); }
   .workspace > aside .restaurant, .sidebar-bottom .credit, .sidebar-bottom small { display: none; }
   .workspace aside nav { order: 3; width: 100%; flex-direction: row; overflow-x: auto; }
   .workspace aside nav a { white-space: nowrap; }
