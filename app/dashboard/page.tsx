@@ -89,7 +89,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
         ) : (
           <div className="table-scroll">
-            <table>
+            <table className="guest-table">
               <thead><tr><th>Time</th><th>Guest</th><th>Party</th><th>Table</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {reservations.map(x => {
@@ -103,7 +103,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         {x.notes && <small className="note">“{x.notes}”</small>}
                         {x.confirmation && <small className="confirmation">Confirmation email {x.confirmation}</small>}
                       </td>
-                      <td>{x.guests}</td>
+                      <td>{x.guests} {x.guests === 1 ? 'guest' : 'guests'}</td>
                       <td>
                         {live ? (
                           <form action={assignTableAction} className="assign">
@@ -117,7 +117,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         ) : x.table_name}
                       </td>
                       <td><span className={`status ${x.status}`}>{LABEL[x.status] ?? x.status}</span></td>
-                      <td>
+                      <td>{live && (
                         <form action={updateReservationAction} className="row-actions">
                           <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={back} />
                           {x.status === 'confirmed' && <>
@@ -127,7 +127,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                           </>}
                           {x.status === 'seated' && <button name="status" value="completed" className="small secondary">Complete visit</button>}
                         </form>
-                      </td>
+                      )}</td>
                     </tr>
                   );
                 })}

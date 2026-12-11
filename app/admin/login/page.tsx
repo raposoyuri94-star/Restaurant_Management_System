@@ -4,6 +4,7 @@ import { adminLogin } from '../actions';
 import { Brand } from '../../ui/Brand';
 
 export const dynamic = 'force-dynamic';
+export const viewport = { themeColor: '#f6f7fb' };
 export const metadata = { title: 'Platform admin', robots: { index: false } };
 
 export default async function AdminLogin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
