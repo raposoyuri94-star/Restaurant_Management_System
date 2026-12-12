@@ -1,5 +1,7 @@
 // Creates or resets a platform admin: npm run admin:create -- you@nexzo.agency "a-long-password"
 import { connect, hash } from '../lib/db.ts';
+import nextEnv from '@next/env';
+nextEnv.loadEnvConfig(process.cwd());
 
 const [email = '', password = ''] = process.argv.slice(2);
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 128) {
@@ -7,8 +9,9 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || passwor
   process.exit(1);
 }
 const db = connect();
-db.prepare('INSERT INTO admins(email,password,created_at) VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET password=excluded.password')
+await db
+  .prepare('INSERT INTO admins(email,password,created_at) VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET password=excluded.password')
   .run(email.toLowerCase(), hash(password), Date.now());
-db.prepare("DELETE FROM admin_sessions WHERE admin_id=(SELECT id FROM admins WHERE email=?)").run(email.toLowerCase());
+await db.prepare('DELETE FROM admin_sessions WHERE admin_id=(SELECT id FROM admins WHERE email=?)').run(email.toLowerCase());
 console.log(`Platform admin ready: ${email.toLowerCase()} — sign in at /admin/login`);
-db.close();
+await db.close();

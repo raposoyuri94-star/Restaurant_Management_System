@@ -7,7 +7,7 @@ const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, 
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = getRestaurant(database(), 'slug', slug);
+  const r = await getRestaurant(database(), 'slug', slug);
   if (!r) return Response.json({ error: 'not found' }, { status: 404, headers });
   return Response.json(widgetConfig(brandOf(r)), { headers });
 }

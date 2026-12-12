@@ -3,7 +3,21 @@ import { redirect } from 'next/navigation';
 import { database, verify, message, type Hours, type Restaurant } from '../lib/db.ts';
 import { startSession, endSession, requireRestaurant } from '../lib/auth.ts';
 import { book, assignTable, setStatus, getRestaurant, getSubscription } from '../lib/booking.ts';
-import { createRestaurant, validateCredentials, advanceOnboarding, saveProfile, saveSetup, addTable, removeTable, saveBrand, setTableOnline, blockTable, unblockTable, choosePlan, setSubscriptionStatus } from '../lib/restaurants.ts';
+import {
+  createRestaurant,
+  validateCredentials,
+  advanceOnboarding,
+  saveProfile,
+  saveSetup,
+  addTable,
+  removeTable,
+  saveBrand,
+  setTableOnline,
+  blockTable,
+  unblockTable,
+  choosePlan,
+  setSubscriptionStatus,
+} from '../lib/restaurants.ts';
 
 const field = (f: FormData, name: string) => String(f.get(name) ?? '').trim();
 const int = (f: FormData, name: string) => Number(field(f, name));
@@ -21,10 +35,10 @@ function withParams(path: string, params: Record<string, string>) {
   return s ? `${base}?${s}` : base;
 }
 /** Runs a mutation, then redirects back with `saved` or `error`. (redirect() must stay outside try/catch.) */
-async function attempt(back: string, work: () => void | string, savedKey = '1'): Promise<never> {
+async function attempt(back: string, work: () => void | string | Promise<void | string>, savedKey = '1'): Promise<never> {
   let target: string;
   try {
-    const next = work();
+    const next = await work();
     target = typeof next === 'string' ? next : withParams(back, { saved: savedKey });
   } catch (e) {
     target = withParams(back, { error: message(e, 'Ocorreu um erro. Tente novamente.') });
@@ -37,21 +51,27 @@ export async function signup(form: FormData) {
   const email = field(form, 'email').toLowerCase();
   let error = '';
   try {
-    const id = createRestaurant(database(), { name: field(form, 'name'), email, password: field(form, 'password') });
+    const id = await createRestaurant(database(), { name: field(form, 'name'), email, password: field(form, 'password') });
     await startSession('owner', id);
-  } catch (e) { error = message(e, 'Não foi possível criar a conta.'); }
+  } catch (e) {
+    error = message(e, 'Não foi possível criar a conta.');
+  }
   redirect(error ? '/?mode=signup&error=' + encodeURIComponent(error) : '/onboarding');
 }
 
 export async function login(form: FormData) {
-  const email = field(form, 'email').toLowerCase(), password = field(form, 'password');
+  const email = field(form, 'email').toLowerCase(),
+    password = field(form, 'password');
   let error = '';
   try {
     validateCredentials(email, password);
-    const r = database().prepare('SELECT id,password FROM restaurants WHERE email=?').get(email) as Pick<Restaurant, 'id' | 'password'> | undefined;
+    const r = (await database().prepare('SELECT id,password FROM restaurants WHERE email=?').get(email)) as
+      Pick<Restaurant, 'id' | 'password'> | undefined;
     if (!r || !verify(password, r.password)) error = 'O email ou a palavra-passe está incorrecto.';
     else await startSession('owner', r.id);
-  } catch (e) { error = message(e, 'Não foi possível entrar.'); }
+  } catch (e) {
+    error = message(e, 'Não foi possível entrar.');
+  }
   redirect(error ? '/?error=' + encodeURIComponent(error) : '/dashboard');
 }
 
@@ -64,10 +84,22 @@ export async function logout() {
 export async function saveProfileAction(form: FormData) {
   const r = await requireRestaurant();
   const back = safePath(field(form, 'back'), '/onboarding');
-  await attempt(back, () => {
-    saveProfile(database(), r.id, { name: field(form, 'name'), phone: field(form, 'phone'), address: field(form, 'address'), website: field(form, 'website') }, r.email);
-    if (r.onboarding !== 'done') { advanceOnboarding(database(), r.id, r.onboarding, 'setup'); return '/onboarding?step=setup'; }
-  }, 'profile');
+  await attempt(
+    back,
+    async () => {
+      await saveProfile(
+        database(),
+        r.id,
+        { name: field(form, 'name'), phone: field(form, 'phone'), address: field(form, 'address'), website: field(form, 'website') },
+        r.email,
+      );
+      if (r.onboarding !== 'done') {
+        await advanceOnboarding(database(), r.id, r.onboarding, 'setup');
+        return '/onboarding?step=setup';
+      }
+    },
+    'profile',
+  );
 }
 
 export async function saveSetupAction(form: FormData) {
@@ -75,67 +107,130 @@ export async function saveSetupAction(form: FormData) {
   const back = safePath(field(form, 'back'), '/onboarding?step=setup');
   const hours: Hours[] = [];
   for (let weekday = 0; weekday < 7; weekday++) {
-    if (form.get(`day_${weekday}`) === 'on') hours.push({ weekday, open: field(form, `open_${weekday}`), close: field(form, `close_${weekday}`) });
+    if (form.get(`day_${weekday}`) === 'on')
+      hours.push({ weekday, open: field(form, `open_${weekday}`), close: field(form, `close_${weekday}`) });
   }
   const rules = {
-    slot_interval: int(form, 'slot_interval'), seating_minutes: int(form, 'seating_minutes'), max_party: int(form, 'max_party'),
-    max_days_ahead: int(form, 'max_days_ahead'), min_notice_minutes: int(form, 'min_notice_minutes'),
+    slot_interval: int(form, 'slot_interval'),
+    seating_minutes: int(form, 'seating_minutes'),
+    max_party: int(form, 'max_party'),
+    max_days_ahead: int(form, 'max_days_ahead'),
+    min_notice_minutes: int(form, 'min_notice_minutes'),
   };
-  await attempt(back, () => {
-    saveSetup(database(), r.id, hours, rules, r.email);
-    if (r.onboarding !== 'done') { advanceOnboarding(database(), r.id, r.onboarding, 'plan'); return '/onboarding?step=plan'; }
-  }, 'setup');
+  await attempt(
+    back,
+    async () => {
+      await saveSetup(database(), r.id, hours, rules, r.email);
+      if (r.onboarding !== 'done') {
+        await advanceOnboarding(database(), r.id, r.onboarding, 'plan');
+        return '/onboarding?step=plan';
+      }
+    },
+    'setup',
+  );
 }
 
 export async function addTableAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard/settings'), () => addTable(database(), r.id, field(form, 'name'), int(form, 'capacity'), r.email), 'table');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard/settings'),
+    async () => await addTable(database(), r.id, field(form, 'name'), int(form, 'capacity'), r.email),
+    'table',
+  );
 }
 
 export async function removeTableAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard/settings'), () => removeTable(database(), r.id, int(form, 'id'), r.email), 'table');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard/settings'),
+    async () => await removeTable(database(), r.id, int(form, 'id'), r.email),
+    'table',
+  );
 }
 
 export async function saveBrandAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt('/dashboard/website', () => { saveBrand(database(), r.id, {
-    color: field(form, 'color'), label: field(form, 'label'), font: field(form, 'font'), corners: field(form, 'corners'), background: field(form, 'background'),
-  }, r.email); }, 'brand');
+  await attempt(
+    '/dashboard/website',
+    async () => {
+      await saveBrand(
+        database(),
+        r.id,
+        {
+          color: field(form, 'color'),
+          label: field(form, 'label'),
+          font: field(form, 'font'),
+          corners: field(form, 'corners'),
+          background: field(form, 'background'),
+        },
+        r.email,
+      );
+    },
+    'brand',
+  );
 }
 
 export async function setTableOnlineAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard/settings'), () => setTableOnline(database(), r.id, int(form, 'id'), field(form, 'online') === '1', r.email), 'table');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard/settings'),
+    async () => await setTableOnline(database(), r.id, int(form, 'id'), field(form, 'online') === '1', r.email),
+    'table',
+  );
 }
 
 export async function blockTableAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard'), () => blockTable(database(), r.id, {
-    tableId: int(form, 'id'), date: field(form, 'date'), from: field(form, 'from'), to: field(form, 'to'),
-    allDay: form.get('all_day') === 'on', reason: field(form, 'reason'),
-  }, r.email), 'table');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard'),
+    async () =>
+      await blockTable(
+        database(),
+        r.id,
+        {
+          tableId: int(form, 'id'),
+          date: field(form, 'date'),
+          from: field(form, 'from'),
+          to: field(form, 'to'),
+          allDay: form.get('all_day') === 'on',
+          reason: field(form, 'reason'),
+        },
+        r.email,
+      ),
+    'table',
+  );
 }
 
 export async function unblockTableAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard'), () => unblockTable(database(), r.id, int(form, 'id'), r.email), 'table');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard'),
+    async () => await unblockTable(database(), r.id, int(form, 'id'), r.email),
+    'table',
+  );
 }
 
 // ---------- subscription ----------
 export async function choosePlanAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard/subscription'), () => {
-    choosePlan(database(), r.id, field(form, 'plan'), r.email);
-    if (r.onboarding !== 'done') { advanceOnboarding(database(), r.id, r.onboarding, 'activate'); return '/onboarding?step=activate'; }
-  }, 'plan');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard/subscription'),
+    async () => {
+      await choosePlan(database(), r.id, field(form, 'plan'), r.email);
+      if (r.onboarding !== 'done') {
+        await advanceOnboarding(database(), r.id, r.onboarding, 'activate');
+        return '/onboarding?step=activate';
+      }
+    },
+    'plan',
+  );
 }
 
 export async function activateSubscriptionAction() {
   const r = await requireRestaurant();
-  await attempt('/onboarding?step=activate', () => {
-    setSubscriptionStatus(database(), r.id, 'active', r.email);
-    advanceOnboarding(database(), r.id, r.onboarding, 'done');
+  await attempt('/onboarding?step=activate', async () => {
+    await setSubscriptionStatus(database(), r.id, 'active', r.email);
+    await advanceOnboarding(database(), r.id, r.onboarding, 'done');
     return '/dashboard?welcome=1';
   });
 }
@@ -144,22 +239,36 @@ export async function activateSubscriptionAction() {
 export async function ownerSubscriptionAction(form: FormData) {
   const r = await requireRestaurant();
   const status = field(form, 'status');
-  await attempt('/dashboard/subscription', () => {
-    if (status !== 'cancelled' && status !== 'active') throw new Error('Not allowed');
-    if (status === 'active' && getSubscription(database(), r.id)?.status !== 'cancelled') throw new Error('Not allowed');
-    setSubscriptionStatus(database(), r.id, status, r.email);
-  }, 'subscription');
+  await attempt(
+    '/dashboard/subscription',
+    async () => {
+      if (status !== 'cancelled' && status !== 'active') throw new Error('Not allowed');
+      if (status === 'active' && (await getSubscription(database(), r.id))?.status !== 'cancelled') throw new Error('Not allowed');
+      await setSubscriptionStatus(database(), r.id, status, r.email);
+    },
+    'subscription',
+  );
 }
 
 // ---------- reservations (staff) ----------
 export async function updateReservationAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard'), () => { setStatus(database(), r.id, int(form, 'id'), field(form, 'status'), r.email); }, 'reservation');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard'),
+    async () => {
+      await setStatus(database(), r.id, int(form, 'id'), field(form, 'status'), r.email);
+    },
+    'reservation',
+  );
 }
 
 export async function assignTableAction(form: FormData) {
   const r = await requireRestaurant();
-  await attempt(safePath(field(form, 'back'), '/dashboard'), () => assignTable(database(), r.id, int(form, 'id'), int(form, 'table'), r.email), 'reservation');
+  await attempt(
+    safePath(field(form, 'back'), '/dashboard'),
+    async () => await assignTable(database(), r.id, int(form, 'id'), int(form, 'table'), r.email),
+    'reservation',
+  );
 }
 
 // ---------- public booking ----------
@@ -170,12 +279,23 @@ export async function reserveAction(form: FormData) {
   const request = { date: field(form, 'date'), time: field(form, 'time'), guests: int(form, 'guests') };
   let target: string;
   try {
-    const restaurant = getRestaurant(database(), 'slug', slug);
+    const restaurant = await getRestaurant(database(), 'slug', slug);
     if (!restaurant) throw new Error('missing');
-    const { code } = book(database(), restaurant.id, { ...request, name: field(form, 'name'), email: field(form, 'email'), phone: field(form, 'phone'), notes: field(form, 'notes') });
+    const { code } = await book(database(), restaurant.id, {
+      ...request,
+      name: field(form, 'name'),
+      email: field(form, 'email'),
+      phone: field(form, 'phone'),
+      notes: field(form, 'notes'),
+    });
     target = `${base}?ref=${code}`;
   } catch (e) {
-    const params = new URLSearchParams({ date: request.date, time: request.time, guests: String(request.guests), error: message(e, 'Não foi possível concluir a reserva. Tente novamente.') });
+    const params = new URLSearchParams({
+      date: request.date,
+      time: request.time,
+      guests: String(request.guests),
+      error: message(e, 'Não foi possível concluir a reserva. Tente novamente.'),
+    });
     target = `${base}?${params}`;
   }
   redirect(target);

@@ -4,12 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --experimental-strip-types --test --test-isolation=none tests/*.test.ts",
+    "test": "node --experimental-strip-types scripts/test.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "admin:create": "node --experimental-strip-types scripts/create-admin.ts"
+    "admin:create": "node --experimental-strip-types scripts/create-admin.ts",
+    "db:migrate": "node --experimental-strip-types scripts/migrate.ts",
+    "db:import-sqlite": "node --experimental-strip-types scripts/import-sqlite.ts",
+    "db:local": "node --experimental-strip-types scripts/postgres-local.ts"
   },
   "repository": {
     "type": "git",
@@ -24,14 +27,18 @@
   },
   "homepage": "https://github.com/raposoyuri94-star/Restaurant_Management_System#readme",
   "dependencies": {
+    "@next/env": "^16.5.1",
     "next": "^16.5.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "embedded-postgres": "^19.0.0-beta.20",
     "typescript": "^7.0.2"
   },
   "private": true

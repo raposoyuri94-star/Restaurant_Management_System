@@ -1,11 +1,13 @@
 # Nexzo Reservations
 
-Restaurant booking software by Nexzo agency, built with Next.js, TypeScript and SQLite. Requires Node.js 24.13+ and npm.
+Restaurant booking software by Nexzo agency, built with Next.js, TypeScript and PostgreSQL. Requires Node.js 24.13+ and npm. See [deployment and data migration instructions](DEPLOYMENT.md).
 
 ## Run locally
 
 ```sh
 npm install
+npm run db:local     # keep running in a separate terminal; creates .env.local for local development
+npm run db:migrate
 npm run dev
 npm run admin:create -- you@example.com "a-long-admin-password"   # platform admin (12+ characters)
 ```
@@ -35,7 +37,7 @@ Online booking runs only when the restaurant is active, onboarding is complete, 
 
 ## Configuration
 
-- `DATABASE_PATH`: SQLite file (default `data/gather.sqlite`, ignored by Git). Older databases upgrade in place on start-up.
+- `DATABASE_URL`: required PostgreSQL connection URL, stored in `.env.local` or the hosting provider's secret settings.
 - `APP_URL`: public origin used in the embed snippet (default: derived from the request).
 - Plan names, prices (MZN) and table limits live in `lib/plans.ts`.
 
@@ -47,4 +49,4 @@ Online booking runs only when the restaurant is active, onboarding is complete, 
 - **Accounts:** no password reset, email verification, staff roles or rate limiting.
 - **Time zones:** dates and times use the server's local calendar. Set restaurant time zones before serving restaurants in different zones.
 
-SQLite needs persistent local storage and a Node runtime, so don't deploy this unchanged to serverless hosting. For multiple instances, migrate to PostgreSQL and keep the transactional booking checks.
+The runtime uses PostgreSQL with pooled connections and restaurant-scoped transaction locks. The original SQLite file can be imported once into an empty PostgreSQL database using `npm run db:import-sqlite -- data/gather.sqlite`. The importer leaves the source unchanged and preserves accounts and reservations. Read [DEPLOYMENT.md](DEPLOYMENT.md) before deploying or importing data.

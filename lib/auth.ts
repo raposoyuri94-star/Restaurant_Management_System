@@ -10,25 +10,36 @@ const WEEK = 604_800;
 export async function startSession(kind: 'owner' | 'admin', id: number) {
   const token = randomBytes(32).toString('hex');
   const db = database();
-  if (kind === 'owner') db.prepare('INSERT INTO sessions(token,restaurant_id,expires) VALUES(?,?,?)').run(token, id, Date.now() + WEEK * 1000);
-  else db.prepare('INSERT INTO admin_sessions(token,admin_id,expires) VALUES(?,?,?)').run(token, id, Date.now() + WEEK * 1000);
+  if (kind === 'owner')
+    await db.prepare('INSERT INTO sessions(token,restaurant_id,expires) VALUES(?,?,?)').run(token, id, Date.now() + WEEK * 1000);
+  else await db.prepare('INSERT INTO admin_sessions(token,admin_id,expires) VALUES(?,?,?)').run(token, id, Date.now() + WEEK * 1000);
   (await cookies()).set(kind === 'owner' ? OWNER_COOKIE : ADMIN_COOKIE, token, {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: WEEK,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: WEEK,
   });
 }
 
 export async function endSession(kind: 'owner' | 'admin') {
   const jar = await cookies();
   const name = kind === 'owner' ? OWNER_COOKIE : ADMIN_COOKIE;
-  database().prepare(`DELETE FROM ${kind === 'owner' ? 'sessions' : 'admin_sessions'} WHERE token=?`).run(jar.get(name)?.value || '');
+  await database()
+    .prepare(`DELETE FROM ${kind === 'owner' ? 'sessions' : 'admin_sessions'} WHERE token=?`)
+    .run(jar.get(name)?.value || '');
   jar.delete(name);
 }
 
 export async function currentRestaurant() {
   const token = (await cookies()).get(OWNER_COOKIE)?.value;
   if (!token) return undefined;
-  const cols = RESTAURANT_COLUMNS.split(',').map(c => 'r.' + c).join(',');
-  return database().prepare(`SELECT ${cols} FROM restaurants r JOIN sessions s ON s.restaurant_id=r.id WHERE s.token=? AND s.expires>?`).get(token, Date.now()) as PublicRestaurant | undefined;
+  const cols = RESTAURANT_COLUMNS.split(',')
+    .map((c) => 'r.' + c)
+    .join(',');
+  return (await database()
+    .prepare(`SELECT ${cols} FROM restaurants r JOIN sessions s ON s.restaurant_id=r.id WHERE s.token=? AND s.expires>?`)
+    .get(token, Date.now())) as PublicRestaurant | undefined;
 }
 
 /** Signed-in owner, or redirect to sign-in. Use in every owner page and action. */
@@ -41,7 +52,9 @@ export async function requireRestaurant() {
 export async function currentAdmin() {
   const token = (await cookies()).get(ADMIN_COOKIE)?.value;
   if (!token) return undefined;
-  return database().prepare('SELECT a.id,a.email FROM admins a JOIN admin_sessions s ON s.admin_id=a.id WHERE s.token=? AND s.expires>?').get(token, Date.now()) as { id: number; email: string } | undefined;
+  return (await database()
+    .prepare('SELECT a.id,a.email FROM admins a JOIN admin_sessions s ON s.admin_id=a.id WHERE s.token=? AND s.expires>?')
+    .get(token, Date.now())) as { id: number; email: string } | undefined;
 }
 
 export async function requireAdmin() {
