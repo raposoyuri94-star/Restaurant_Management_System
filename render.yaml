@@ -15,3 +15,5 @@ services:
         sync: false
       - key: TZ
         value: Africa/Maputo
+      - key: PLATFORM_OWNER_EMAIL
+        sync: false

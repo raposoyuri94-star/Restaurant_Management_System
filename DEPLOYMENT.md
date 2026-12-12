@@ -57,6 +57,7 @@ The website on GitHub Pages can stay where it is. The Next.js app runs separatel
 | `DATABASE_URL` | Provider's PostgreSQL connection URL, including its TLS settings |
 | `APP_URL` | Actual public HTTPS origin, e.g. `https://your-service.onrender.com` |
 | `TZ` | `Africa/Maputo` for the current Mozambique-only setup |
+| `PLATFORM_OWNER_EMAIL` | Your owner email. Only this account can access platform administration. |
 
 5. Deploy, set `APP_URL` to the assigned address, then redeploy if needed. The app starts only after migrations succeed. Next.js reads the hosting provider's `PORT` automatically.
 6. Create a platform admin, if needed, from your computer using the same remote `DATABASE_URL`:
@@ -64,6 +65,8 @@ The website on GitHub Pages can stay where it is. The Next.js app runs separatel
 ```sh
 npm run admin:create -- you@example.com "a-unique-long-password"
 ```
+
+Use the exact email configured in `PLATFORM_OWNER_EMAIL`. Administration is disabled when that setting is absent; other admin records or old sessions do not grant access.
 
 7. Sign in, check the restaurant setup, then copy the button or iframe code from **Ligar ao site** into the Bean website. Remove the temporary `trycloudflare.com` links.
 8. Make a test reservation from the website. Confirm it in the dashboard, restart/redeploy the app, and confirm it is still saved.
@@ -80,3 +83,13 @@ Free hosting has limits: Render sleeps while idle and can take time to wake. Mon
 - Before taking real customers: add abuse protection, password recovery, email delivery, payment verification and restaurant-specific time zones. All restaurants currently share the server time zone. Subscription activation still does not charge a payment, and notification emails are queued but not sent.
 
 References: [node-postgres transactions](https://node-postgres.com/features/transactions), [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app), [Render Next.js deployment](https://render.com/docs/deploy-nextjs-app), [Render free limits](https://render.com/docs/free).
+
+## Private local database viewer
+
+Run `npm run db:studio` and open `http://127.0.0.1:5555`. The viewer only binds to the local loopback interface, checks the request host, and only connects to a local PostgreSQL server. Do not expose this port through a public tunnel or deploy the viewer as a public service.
+
+Set `PLATFORM_OWNER_EMAIL` in `.env.local` first. If that owner has no administrator account, the viewer writes a one-time password-setup link to `data/database-owner-setup.txt`. Open that private link on your computer and choose a password of 12–128 characters. The link expires after 15 minutes and becomes invalid after setup. Restart the viewer to generate a new link if necessary. It cannot reset an existing owner's password; use the owner-restricted `admin:create` command for recovery.
+
+Sign in with the configured owner email and password. Every table requires an authenticated viewer session; restaurant logins and other admin accounts cannot access it. Passwords and session tokens remain hidden, database reads run in read-only transactions, logout revokes the session, and sessions expire after 10 idle minutes or 30 minutes total. A new viewer login revokes the previous viewer session. Password resets also invalidate existing viewer sessions.
+
+This protects application access. Anyone who controls your operating-system account, reads your database credentials, or has PostgreSQL superuser/provider access can still bypass application controls. Use a private OS account, protect `.env.local` and `data/`, and restrict provider access to your own account with MFA when deploying.

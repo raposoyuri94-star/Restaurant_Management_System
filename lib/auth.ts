@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { randomBytes } from 'node:crypto';
 import { database, RESTAURANT_COLUMNS, type PublicRestaurant } from './db.ts';
+import { platformOwnerEmail } from './platform-owner.ts';
 
 export const OWNER_COOKIE = 'nexzo_session';
 export const ADMIN_COOKIE = 'nexzo_admin';
@@ -50,11 +51,13 @@ export async function requireRestaurant() {
 }
 
 export async function currentAdmin() {
+  const owner = platformOwnerEmail();
+  if (!owner) return undefined;
   const token = (await cookies()).get(ADMIN_COOKIE)?.value;
   if (!token) return undefined;
   return (await database()
-    .prepare('SELECT a.id,a.email FROM admins a JOIN admin_sessions s ON s.admin_id=a.id WHERE s.token=? AND s.expires>?')
-    .get(token, Date.now())) as { id: number; email: string } | undefined;
+    .prepare('SELECT a.id,a.email FROM admins a JOIN admin_sessions s ON s.admin_id=a.id WHERE s.token=? AND s.expires>? AND lower(a.email)=?')
+    .get(token, Date.now(), owner)) as { id: number; email: string } | undefined;
 }
 
 export async function requireAdmin() {

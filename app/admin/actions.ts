@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { database, verify, log, message, UserError, type SubscriptionStatus } from '../../lib/db.ts';
 import { startSession, endSession, requireAdmin } from '../../lib/auth.ts';
 import { choosePlan, setSubscriptionStatus } from '../../lib/restaurants.ts';
+import { isPlatformOwner } from '../../lib/platform-owner.ts';
 
 const field = (f: FormData, name: string) => String(f.get(name) ?? '').trim();
 
@@ -11,7 +12,7 @@ export async function adminLogin(form: FormData) {
     password = field(form, 'password');
   const admin = (await database().prepare('SELECT id,password FROM admins WHERE email=?').get(email)) as
     { id: number; password: string } | undefined;
-  const ok = !!admin && password.length <= 128 && verify(password, admin.password);
+  const ok = isPlatformOwner(email) && !!admin && password.length <= 128 && verify(password, admin.password);
   if (ok) await startSession('admin', admin!.id);
   redirect(ok ? '/admin' : '/admin/login?error=' + encodeURIComponent('O email ou a palavra-passe está incorrecto.'));
 }

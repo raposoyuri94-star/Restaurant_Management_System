@@ -12,7 +12,8 @@
     "admin:create": "node --experimental-strip-types scripts/create-admin.ts",
     "db:migrate": "node --experimental-strip-types scripts/migrate.ts",
     "db:import-sqlite": "node --experimental-strip-types scripts/import-sqlite.ts",
-    "db:local": "node --experimental-strip-types scripts/postgres-local.ts"
+    "db:local": "node --experimental-strip-types scripts/postgres-local.ts",
+    "db:studio": "node --experimental-strip-types scripts/database-viewer.ts"
   },
   "repository": {
     "type": "git",
