@@ -21,11 +21,13 @@
     return configs[embedUrl];
   }
 
+  // Fetch each button's saved look up front, so the first click already shows it.
+  // Only buttons marked data-nexzo-auto take the saved text and style; others keep the site's own design.
   function applySaved() {
-    var links = document.querySelectorAll('[data-nexzo-booking][data-nexzo-auto]');
+    var links = document.querySelectorAll('[data-nexzo-booking]');
     Array.prototype.forEach.call(links, function (link) {
       configFor(link.getAttribute('data-nexzo-booking')).then(function (cfg) {
-        if (!cfg) return;
+        if (!cfg || !link.hasAttribute('data-nexzo-auto')) return;
         link.style.cssText = cfg.css;
         link.textContent = cfg.label;
       });
