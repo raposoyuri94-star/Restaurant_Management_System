@@ -11,6 +11,9 @@ const WEEK = 604_800;
 export async function startSession(kind: 'owner' | 'admin', id: number) {
   const token = randomBytes(32).toString('hex');
   const db = database();
+  const now = Date.now();
+  await db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);
+  await db.prepare('DELETE FROM admin_sessions WHERE expires<=?').run(now);
   if (kind === 'owner')
     await db.prepare('INSERT INTO sessions(token,restaurant_id,expires) VALUES(?,?,?)').run(token, id, Date.now() + WEEK * 1000);
   else await db.prepare('INSERT INTO admin_sessions(token,admin_id,expires) VALUES(?,?,?)').run(token, id, Date.now() + WEEK * 1000);

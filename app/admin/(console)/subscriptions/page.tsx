@@ -1,8 +1,9 @@
 import { requireAdmin } from '../../../../lib/auth';
 import { database } from '../../../../lib/db';
 import { plans, formatPrice, planById } from '../../../../lib/plans';
-import { adminSubscriptionAction } from '../../actions';
+import { adminSubscriptionAction, recordPaymentAction } from '../../actions';
 import { subscriptionLabel } from '../../../../lib/locale';
+import { expireSubscriptions } from '../../../../lib/booking';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Subscrições' };
@@ -22,6 +23,7 @@ const day = (ms: number | null) =>
 export default async function AdminSubscriptions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   await requireAdmin();
+  await expireSubscriptions(database());
   const rows = (await database()
     .prepare(
       `SELECT r.id,r.name,r.email,s.plan,s.status,s.renews_at,s.updated_at
@@ -43,12 +45,12 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
       )}
       {query.saved && !query.error && (
         <p className="notice success" role="status">
-          Subscrição actualizada.
+          {query.saved === 'payment' ? 'Pagamento registado. A subscrição fica activa por mais 30 dias.' : 'Subscrição actualizada.'}
         </p>
       )}
       <section className="panel">
         <p className="subtle">
-          Altere o plano ou o estado de um restaurante. As reservas online só funcionam com a subscrição <strong>activa</strong>. Planos:{' '}
+          Altere o plano ou o estado de um restaurante. As reservas online só funcionam com a subscrição <strong>activa</strong>. O primeiro mês é gratuito; quando o restaurante pagar, use <strong>Registar pagamento</strong> para somar 30 dias. Sem pagamento, a subscrição passa a «Em atraso» na data de renovação. Planos:{' '}
           {plans.map((p) => `${p.name} ${formatPrice(p.price)}`).join(' · ')}.
         </p>
         <div className="table-scroll">
@@ -73,7 +75,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
                     <small>{r.status ? subscriptionLabel(r.status) : 'Sem subscrição'}</small>
                   </td>
                   <td>
-                    {r.status === 'active' ? day(r.renews_at) : '—'}
+                    {r.status === 'active' || r.status === 'cancelled' ? day(r.renews_at) : '—'}
                     <small>Actualizada em {day(r.updated_at)}</small>
                   </td>
                   <td>
@@ -100,6 +102,12 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
                       </select>
                       <button className="small secondary">Guardar</button>
                     </form>
+                    {r.status && (
+                      <form action={recordPaymentAction} className="assign">
+                        <input type="hidden" name="id" value={r.id} />
+                        <button className="small">Registar pagamento (+30 dias)</button>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}

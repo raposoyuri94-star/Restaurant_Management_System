@@ -46,8 +46,8 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
             <dd>{plan ? `${formatPrice(plan.price)} / mês` : '—'}</dd>
           </div>
           <div>
-            <dt>{sub?.status === 'active' ? 'Renovação' : 'Activa desde'}</dt>
-            <dd>{day(sub?.status === 'active' ? sub.renews_at : (sub?.started_at ?? null))}</dd>
+            <dt>{sub?.status === 'active' ? 'Renovação' : sub?.status === 'cancelled' ? 'Paga até' : 'Activa desde'}</dt>
+            <dd>{day(sub?.status === 'active' || sub?.status === 'cancelled' ? sub.renews_at : (sub?.started_at ?? null))}</dd>
           </div>
         </dl>
         <form action={ownerSubscriptionAction} className="actions">
@@ -56,7 +56,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
               Cancelar subscrição
             </button>
           )}
-          {sub?.status === 'cancelled' && (
+          {sub?.status === 'cancelled' && (sub.renews_at ?? 0) > Date.now() && (
             <button name="status" value="active">
               Reactivar subscrição
             </button>
@@ -66,6 +66,12 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
           <p className="fine">
             O cancelamento pausa as reservas online imediatamente. As reservas existentes continuam na página de serviço.
           </p>
+        )}
+        {sub?.status === 'active' && (
+          <p className="fine">Pague até à data de renovação para manter as reservas online. A Nexzo agency confirma cada pagamento.</p>
+        )}
+        {sub?.status === 'cancelled' && (sub.renews_at ?? 0) <= Date.now() && (
+          <p className="fine">O período pago terminou. Contacte a Nexzo agency para reactivar as reservas online.</p>
         )}
         {sub?.status === 'past_due' && (
           <p className="fine">O pagamento está em atraso. Contacte a Nexzo agency para reactivar as reservas online.</p>

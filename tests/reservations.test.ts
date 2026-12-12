@@ -20,7 +20,12 @@ import {
   unblockTable,
   blocksOn,
   saveBrand,
+  startFirstPeriod,
+  ownerSetSubscription,
+  recordPayment,
 } from '../lib/restaurants.ts';
+import { getSubscription, expireSubscriptions } from '../lib/booking.ts';
+import { hit, isLimited, clear, clientAddress } from '../lib/rate-limit.ts';
 import { brandOf, brandVars, contrast, onColor, readableOn, widgetConfig, BRAND_DEFAULTS } from '../lib/brand.ts';
 import { migrate } from '../lib/migrations.ts';
 
@@ -361,4 +366,68 @@ test('database foreign keys reject cross-restaurant reservations', async () => {
     { code: '23503' },
   );
   await db.close();
+});
+
+test('subscriptions end on the renewal date unless a payment is recorded, and owners cannot restart them for free', async () => {
+  const db = await testDatabase();
+  const DAY = 86_400_000;
+  const id = await createRestaurant(db, { name: 'Pago', email: 'pago@example.com', password: 'a-long-password' });
+  await assert.rejects(async () => await startFirstPeriod(db, id, 'owner'), /Escolha primeiro um plano/);
+  await choosePlan(db, id, 'starter', 'owner');
+
+  // first month is free, once
+  await startFirstPeriod(db, id, 'owner');
+  await startFirstPeriod(db, id, 'owner'); // repeated click: no change
+  const first = (await getSubscription(db, id))!;
+  assert.equal(first.status, 'active');
+  assert.ok(Math.abs(first.renews_at! - (Date.now() + 30 * DAY)) < 60_000);
+
+  // cancelling and resuming keeps the same renewal date
+  await ownerSetSubscription(db, id, 'cancelled', 'owner');
+  await ownerSetSubscription(db, id, 'active', 'owner');
+  assert.equal((await getSubscription(db, id))!.renews_at, first.renews_at);
+  await assert.rejects(async () => await ownerSetSubscription(db, id, 'past_due', 'owner'), /desconhecido/);
+
+  // the period ends: bookings stop and the owner can't restart it
+  await db.prepare('UPDATE subscriptions SET renews_at=? WHERE restaurant_id=?').run(Date.now() - 1000, id);
+  assert.equal((await getSubscription(db, id))!.status, 'past_due');
+  await assert.rejects(async () => await startFirstPeriod(db, id, 'owner'), /precisa de ser renovada/);
+  await assert.rejects(async () => await ownerSetSubscription(db, id, 'active', 'owner'), /período pago terminou/);
+  const logged = await db.prepare("SELECT actor FROM activity WHERE restaurant_id=? AND action='subscription.past_due'").get(id);
+  assert.equal(logged?.actor, 'system');
+
+  // cancelled after the period: cannot resume either
+  await recordPayment(db, id, 'admin');
+  await ownerSetSubscription(db, id, 'cancelled', 'owner');
+  await db.prepare('UPDATE subscriptions SET renews_at=? WHERE restaurant_id=?').run(Date.now() - 1000, id);
+  await assert.rejects(async () => await ownerSetSubscription(db, id, 'active', 'owner'), /período pago terminou/);
+
+  // the admin records payments: 30 days from today when lapsed, added on top when early
+  const now = Date.now();
+  await recordPayment(db, id, 'admin', now);
+  const paid = (await getSubscription(db, id))!;
+  assert.equal(paid.status, 'active');
+  assert.equal(paid.renews_at, now + 30 * DAY);
+  await recordPayment(db, id, 'admin', now);
+  assert.equal((await getSubscription(db, id))!.renews_at, now + 60 * DAY);
+
+  // the admin overview expires every lapsed subscription at once
+  await db.prepare('UPDATE subscriptions SET renews_at=? WHERE restaurant_id=?').run(now - 1, id);
+  await expireSubscriptions(db);
+  assert.equal((await db.prepare('SELECT status FROM subscriptions WHERE restaurant_id=?').get(id))?.status, 'past_due');
+  await db.close();
+});
+
+test('rate limits count attempts per window and read the address the proxy saw', () => {
+  const t = 1_000_000;
+  for (let i = 0; i < 3; i++) assert.equal(hit('k', 3, 1000, t), false);
+  assert.equal(isLimited('k', 3, t), true);
+  assert.equal(hit('k', 3, 1000, t), true);
+  assert.equal(isLimited('k', 3, t + 1000), false); // window over
+  hit('j', 1, 1000, t);
+  clear('j');
+  assert.equal(isLimited('j', 1, t), false);
+  assert.equal(clientAddress('6.6.6.6, 41.220.1.2', null), '41.220.1.2'); // a forged first entry is ignored
+  assert.equal(clientAddress(null, '10.0.0.1'), '10.0.0.1');
+  assert.equal(clientAddress(null, null), 'unknown');
 });

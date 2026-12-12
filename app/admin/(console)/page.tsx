@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '../../../lib/auth';
 import { database } from '../../../lib/db';
-import { today, addDays } from '../../../lib/booking';
+import { today, addDays, expireSubscriptions } from '../../../lib/booking';
 import { planById } from '../../../lib/plans';
 import { setRestaurantStatusAction } from '../actions';
 import { subscriptionLabel, accountLabel, onboardingLabel } from '../../../lib/locale';
@@ -27,6 +27,7 @@ export default async function AdminRestaurants({ searchParams }: { searchParams:
   const query = await searchParams;
   await requireAdmin();
   const db = database();
+  await expireSubscriptions(db);
   const t = today();
   const search = (query.q ?? '').trim().slice(0, 100);
   const rows = (await db

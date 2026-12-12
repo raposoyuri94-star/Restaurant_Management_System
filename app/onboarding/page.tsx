@@ -121,7 +121,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
               <form action={activateSubscriptionAction} className="actions">
                 <button>Activar subscrição</button>
               </form>
-              <p className="fine">Não é cobrado nenhum pagamento nesta etapa.</p>
+              <p className="fine">O primeiro mês é gratuito e não é cobrado nenhum pagamento nesta etapa. Antes da renovação, a Nexzo agency envia-lhe os dados de pagamento.</p>
             </>
           )}
         </section>

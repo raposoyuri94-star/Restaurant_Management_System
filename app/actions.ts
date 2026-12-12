@@ -1,8 +1,10 @@
 'use server';
 import { redirect } from 'next/navigation';
-import { database, verify, message, type Hours, type Restaurant } from '../lib/db.ts';
+import { headers } from 'next/headers';
+import { isLimited, hit, clear, clientAddress, MINUTE } from '../lib/rate-limit.ts';
+import { database, verify, message, UserError, type Hours, type Restaurant } from '../lib/db.ts';
 import { startSession, endSession, requireRestaurant } from '../lib/auth.ts';
-import { book, assignTable, setStatus, getRestaurant, getSubscription } from '../lib/booking.ts';
+import { book, assignTable, setStatus, getRestaurant } from '../lib/booking.ts';
 import {
   createRestaurant,
   validateCredentials,
@@ -16,10 +18,16 @@ import {
   blockTable,
   unblockTable,
   choosePlan,
-  setSubscriptionStatus,
+  startFirstPeriod,
+  ownerSetSubscription,
 } from '../lib/restaurants.ts';
 
 const field = (f: FormData, name: string) => String(f.get(name) ?? '').trim();
+const visitor = async () => {
+  const h = await headers();
+  return clientAddress(h.get('x-forwarded-for'), h.get('x-real-ip'));
+};
+const TOO_MANY = 'Demasiadas tentativas. Aguarde alguns minutos e tente novamente.';
 const int = (f: FormData, name: string) => Number(field(f, name));
 
 /** Only same-site relative paths, so a forged `back` field can't redirect off-site. */
@@ -51,6 +59,7 @@ export async function signup(form: FormData) {
   const email = field(form, 'email').toLowerCase();
   let error = '';
   try {
+    if (hit('signup:' + (await visitor()), 5, 60 * MINUTE)) throw new UserError(TOO_MANY);
     const id = await createRestaurant(database(), { name: field(form, 'name'), email, password: field(form, 'password') });
     await startSession('owner', id);
   } catch (e) {
@@ -64,11 +73,19 @@ export async function login(form: FormData) {
     password = field(form, 'password');
   let error = '';
   try {
+    const address = 'login-ip:' + (await visitor());
+    if (isLimited('login:' + email, 5) || isLimited(address, 30)) throw new UserError(TOO_MANY);
     validateCredentials(email, password);
     const r = (await database().prepare('SELECT id,password FROM restaurants WHERE email=?').get(email)) as
       Pick<Restaurant, 'id' | 'password'> | undefined;
-    if (!r || !verify(password, r.password)) error = 'O email ou a palavra-passe está incorrecto.';
-    else await startSession('owner', r.id);
+    if (!r || !verify(password, r.password)) {
+      hit('login:' + email, 5, 15 * MINUTE);
+      hit(address, 30, 15 * MINUTE);
+      error = 'O email ou a palavra-passe está incorrecto.';
+    } else {
+      clear('login:' + email);
+      await startSession('owner', r.id);
+    }
   } catch (e) {
     error = message(e, 'Não foi possível entrar.');
   }
@@ -229,7 +246,7 @@ export async function choosePlanAction(form: FormData) {
 export async function activateSubscriptionAction() {
   const r = await requireRestaurant();
   await attempt('/onboarding?step=activate', async () => {
-    await setSubscriptionStatus(database(), r.id, 'active', r.email);
+    await startFirstPeriod(database(), r.id, r.email);
     await advanceOnboarding(database(), r.id, r.onboarding, 'done');
     return '/dashboard?welcome=1';
   });
@@ -241,11 +258,7 @@ export async function ownerSubscriptionAction(form: FormData) {
   const status = field(form, 'status');
   await attempt(
     '/dashboard/subscription',
-    async () => {
-      if (status !== 'cancelled' && status !== 'active') throw new Error('Not allowed');
-      if (status === 'active' && (await getSubscription(database(), r.id))?.status !== 'cancelled') throw new Error('Not allowed');
-      await setSubscriptionStatus(database(), r.id, status, r.email);
-    },
+    async () => await ownerSetSubscription(database(), r.id, status, r.email),
     'subscription',
   );
 }
@@ -281,6 +294,9 @@ export async function reserveAction(form: FormData) {
   try {
     const restaurant = await getRestaurant(database(), 'slug', slug);
     if (!restaurant) throw new Error('missing');
+    const bookingKey = `book:${restaurant.id}:${await visitor()}`;
+    if (isLimited(bookingKey, 20))
+      throw new UserError('Já fez várias reservas a partir desta ligação. Aguarde um pouco ou contacte o restaurante.');
     const { code } = await book(database(), restaurant.id, {
       ...request,
       name: field(form, 'name'),
@@ -288,6 +304,7 @@ export async function reserveAction(form: FormData) {
       phone: field(form, 'phone'),
       notes: field(form, 'notes'),
     });
+    hit(bookingKey, 20, 60 * MINUTE);
     target = `${base}?ref=${code}`;
   } catch (e) {
     const params = new URLSearchParams({

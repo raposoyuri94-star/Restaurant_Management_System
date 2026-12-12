@@ -1,5 +1,6 @@
 import type { Database } from './db.ts';
 import { randomBytes } from 'node:crypto';
+import { planById } from './plans.ts';
 import { UserError, log, RESTAURANT_COLUMNS, type Hours, type PublicRestaurant, type ReservationStatus, type Subscription } from './db.ts';
 
 // ---------- dates & times (server-local calendar) ----------
@@ -37,7 +38,18 @@ export async function getHours(db: Database, restaurantId: number) {
     .prepare('SELECT weekday,open,close FROM opening_hours WHERE restaurant_id=? ORDER BY weekday')
     .all(restaurantId)) as Hours[];
 }
-export async function getSubscription(db: Database, restaurantId: number) {
+/** Active subscriptions whose paid period has ended become past due (for one restaurant, or all of them).
+ *  Online bookings stop until the platform admin records the next payment. */
+export async function expireSubscriptions(db: Database, restaurantId?: number, now = Date.now()) {
+  const expired = (await db
+    .prepare(
+      `UPDATE subscriptions SET status='past_due',updated_at=? WHERE status='active' AND renews_at IS NOT NULL AND renews_at<=?${restaurantId === undefined ? '' : ' AND restaurant_id=?'} RETURNING restaurant_id,plan`,
+    )
+    .all(...(restaurantId === undefined ? [now, now] : [now, now, restaurantId]))) as { restaurant_id: number; plan: string }[];
+  for (const sub of expired) await log(db, sub.restaurant_id, 'system', 'subscription.past_due', planById(sub.plan)?.name || sub.plan);
+}
+export async function getSubscription(db: Database, restaurantId: number, now = Date.now()) {
+  await expireSubscriptions(db, restaurantId, now);
   return (await db.prepare('SELECT * FROM subscriptions WHERE restaurant_id=?').get(restaurantId)) as Subscription | undefined;
 }
 

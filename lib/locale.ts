@@ -20,7 +20,7 @@ const events: Record<string, string> = {
   'restaurant.reactivated': 'Restaurante reactivado', 'subscription.plan_chosen': 'Plano escolhido',
   'subscription.plan_changed': 'Plano alterado', 'subscription.active': 'Subscrição activa',
   'subscription.inactive': 'Subscrição inactiva', 'subscription.past_due': 'Subscrição em atraso',
-  'subscription.cancelled': 'Subscrição cancelada', 'reservation.created': 'Reserva criada',
+  'subscription.cancelled': 'Subscrição cancelada', 'subscription.payment_recorded': 'Pagamento registado', 'reservation.created': 'Reserva criada',
   'reservation.table_assigned': 'Mesa atribuída', 'reservation.seated': 'Clientes sentados',
   'reservation.completed': 'Visita concluída', 'reservation.cancelled': 'Reserva cancelada',
   'reservation.no_show': 'Falta registada', 'table.added': 'Mesa adicionada', 'table.removed': 'Mesa removida',
