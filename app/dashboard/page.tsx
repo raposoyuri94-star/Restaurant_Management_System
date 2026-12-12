@@ -5,6 +5,8 @@ import { getHours, allTimes, today, validDate, validTime, toMinutes, fromMinutes
 import { activeTables, blocksOn, formatBlock } from '../../lib/restaurants';
 import { updateReservationAction, assignTableAction, blockTableAction, unblockTableAction } from '../actions';
 import { notificationLabel } from '../../lib/locale';
+import { after } from 'next/server';
+import { deliverPending } from '../../lib/notifications';
 import { RefreshReservations } from '../ui/WorkspaceNavigation';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +23,8 @@ const LABEL: Record<string, string> = {
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   const r = await requireRestaurant();
+  // Retry confirmation emails that couldn't be sent earlier (e.g. the email provider was down).
+  after(() => deliverPending(database()).catch((e) => console.error('Email delivery failed:', e)));
   const db = database();
   const times = allTimes(r, await getHours(db, r.id));
   const date = query.date && validDate(query.date) ? query.date : today();

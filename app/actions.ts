@@ -1,6 +1,16 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import { after } from 'next/server';
+import { deliverPending } from '../lib/notifications.ts';
+import { sendEmail, emailConfigured, appUrl } from '../lib/email.ts';
+import {
+  createPasswordReset,
+  resetPassword,
+  changePassword,
+  passwordResetEmail,
+  passwordChangedEmail,
+} from '../lib/passwords.ts';
 import { isLimited, hit, clear, clientAddress, MINUTE } from '../lib/rate-limit.ts';
 import { database, verify, message, UserError, type Hours, type Restaurant } from '../lib/db.ts';
 import { startSession, endSession, requireRestaurant } from '../lib/auth.ts';
@@ -95,6 +105,72 @@ export async function login(form: FormData) {
 export async function logout() {
   await endSession('owner');
   redirect('/');
+}
+
+// ---------- passwords ----------
+/** Same reply whether or not the email has an account; the email itself is sent after the response. */
+export async function requestPasswordResetAction(form: FormData) {
+  const email = field(form, 'email').toLowerCase();
+  const address = await visitor();
+  if (hit('reset:' + email, 3, 60 * MINUTE) || hit('reset-ip:' + address, 10, 60 * MINUTE))
+    redirect('/?mode=forgot&error=' + encodeURIComponent(TOO_MANY));
+  after(async () => {
+    try {
+      const reset = await createPasswordReset(database(), email);
+      if (!reset) return;
+      const link = `${appUrl()}/reset?token=${reset.token}`;
+      if (!emailConfigured() && process.env.NODE_ENV !== 'production') {
+        console.log(`[email não configurado] Link para redefinir a palavra-passe de ${email}: ${link}`);
+        return;
+      }
+      const result = await sendEmail({ to: reset.account.email, ...passwordResetEmail(reset.account.name, link) });
+      if (!result.ok) console.error('Password reset email failed:', result.error);
+    } catch (e) {
+      console.error('Password reset failed:', e);
+    }
+  });
+  redirect('/?mode=forgot&sent=1');
+}
+
+export async function resetPasswordAction(form: FormData) {
+  const token = field(form, 'token');
+  let target = '/?mode=login&reset=1';
+  try {
+    if (hit('reset-submit:' + (await visitor()), 20, 15 * MINUTE)) throw new UserError(TOO_MANY);
+    await resetPassword(database(), token, String(form.get('password') ?? ''), String(form.get('confirm') ?? ''));
+  } catch (e) {
+    target = `/reset?token=${encodeURIComponent(token)}&error=${encodeURIComponent(message(e, 'Não foi possível alterar a palavra-passe.'))}`;
+  }
+  redirect(target);
+}
+
+export async function changePasswordAction(form: FormData) {
+  const r = await requireRestaurant();
+  await attempt(
+    '/dashboard/settings',
+    async () => {
+      if (isLimited('password-change:' + r.id, 5)) throw new UserError(TOO_MANY);
+      let account;
+      try {
+        account = await changePassword(
+          database(),
+          r.id,
+          String(form.get('current') ?? ''),
+          String(form.get('password') ?? ''),
+          String(form.get('confirm') ?? ''),
+        );
+      } catch (e) {
+        hit('password-change:' + r.id, 5, 15 * MINUTE);
+        throw e;
+      }
+      await startSession('owner', r.id); // this device stays signed in; all others were signed out
+      after(async () => {
+        const result = await sendEmail({ to: account.email, ...passwordChangedEmail(account.name, `${appUrl()}/?mode=forgot`) });
+        if (!result.ok && emailConfigured()) console.error('Password change notice failed:', result.error);
+      });
+    },
+    'password',
+  );
 }
 
 // ---------- onboarding & settings ----------
@@ -305,6 +381,7 @@ export async function reserveAction(form: FormData) {
       notes: field(form, 'notes'),
     });
     hit(bookingKey, 20, 60 * MINUTE);
+    after(() => deliverPending(database()).catch((e) => console.error('Email delivery failed:', e)));
     target = `${base}?ref=${code}`;
   } catch (e) {
     const params = new URLSearchParams({

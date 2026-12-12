@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { signup, login } from './actions';
+import { signup, login, requestPasswordResetAction } from './actions';
 import { currentRestaurant } from '../lib/auth';
 import { Brand, Credit } from './ui/Brand';
 import { plans, formatPrice } from '../lib/plans';
@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   if (await currentRestaurant()) redirect('/dashboard');
-  const signingUp = query.mode !== 'login';
+  const forgot = query.mode === 'forgot';
+  const signingUp = !forgot && query.mode !== 'login';
   return (
     <main className="welcome">
       <section className="intro">
@@ -33,9 +34,27 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <Link role="tab" aria-selected={signingUp} className={signingUp ? 'active' : ''} href="/?mode=signup">Criar conta</Link>
           <Link role="tab" aria-selected={!signingUp} className={!signingUp ? 'active' : ''} href="/?mode=login">Entrar</Link>
         </div>
+        {forgot ? (
+          <>
+            <h2>Esqueceu-se da palavra-passe?</h2>
+            <p className="subtle">Indique o email da conta do restaurante. Enviamos um link para escolher uma nova palavra-passe.</p>
+            {query.error && <p role="alert" className="notice error">{query.error}</p>}
+            {query.sent && !query.error ? (
+              <p role="status" className="notice success">Se existir uma conta com esse email, enviámos um link válido durante 1 hora. Veja também a pasta de spam.</p>
+            ) : (
+              <form action={requestPasswordResetAction} className="stack">
+                <label>Email<input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
+                <button>Enviar link</button>
+              </form>
+            )}
+            <p className="fine"><Link href="/?mode=login">Voltar a entrar</Link></p>
+          </>
+        ) : (
+        <>
         <h2>{signingUp ? 'Comece a receber reservas.' : 'Bem-vindo de volta.'}</h2>
         <p className="subtle">{signingUp ? 'Crie a conta do seu restaurante. A configuração demora cerca de cinco minutos.' : 'Entre no painel do seu restaurante.'}</p>
         {query.error && <p role="alert" className="notice error">{query.error}</p>}
+        {query.reset && !query.error && <p role="status" className="notice success">Palavra-passe alterada. Entre com a nova palavra-passe.</p>}
         <form action={signingUp ? signup : login} className="stack">
           {signingUp && <label>Nome do restaurante<input name="name" placeholder="Ex.: Casa do Mar" maxLength={100} required /></label>}
           <label>Email<input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
@@ -44,7 +63,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </label>
           <button>{signingUp ? 'Criar conta do restaurante' : 'Entrar'}</button>
         </form>
+        {!signingUp && <p className="fine"><Link href="/?mode=forgot">Esqueceu-se da palavra-passe?</Link></p>}
         <p className="fine">Cada restaurante tem o seu próprio painel privado.</p>
+        </>
+        )}
       </section>
     </main>
   );

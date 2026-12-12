@@ -58,6 +58,8 @@ The website on GitHub Pages can stay where it is. The Next.js app runs separatel
 | `APP_URL` | Actual public HTTPS origin, e.g. `https://your-service.onrender.com` |
 | `TZ` | `Africa/Maputo` for the current Mozambique-only setup |
 | `PLATFORM_OWNER_EMAIL` | Your owner email. Only this account can access platform administration. |
+| `RESEND_API_KEY` | API key from Resend (see *Email* below). |
+| `EMAIL_FROM` | Sender on your verified domain, e.g. `Nexzo Reservas <reservas@nexzo.co.mz>` |
 
 5. Deploy, set `APP_URL` to the assigned address, then redeploy if needed. The app starts only after migrations succeed. Next.js reads the hosting provider's `PORT` automatically.
 6. Create a platform admin, if needed, from your computer using the same remote `DATABASE_URL`:
@@ -93,3 +95,20 @@ Set `PLATFORM_OWNER_EMAIL` in `.env.local` first. If that owner has no administr
 Sign in with the configured owner email and password. Every table requires an authenticated viewer session; restaurant logins and other admin accounts cannot access it. Passwords and session tokens remain hidden, database reads run in read-only transactions, logout revokes the session, and sessions expire after 10 idle minutes or 30 minutes total. A new viewer login revokes the previous viewer session. Password resets also invalidate existing viewer sessions.
 
 This protects application access. Anyone who controls your operating-system account, reads your database credentials, or has PostgreSQL superuser/provider access can still bypass application controls. Use a private OS account, protect `.env.local` and `data/`, and restrict provider access to your own account with MFA when deploying.
+
+
+## Email (booking confirmations and password resets)
+
+The app sends email through [Resend](https://resend.com) (free for 3,000 emails a month).
+
+1. Create a Resend account and add your domain under **Domains** (e.g. `nexzo.co.mz`). Add the DNS records Resend shows at your domain provider and wait until the domain is **Verified**. Without a verified domain, Resend only delivers to your own address.
+2. Under **API Keys**, create a key with *Sending access*. Keep it private.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on the verified domain) on Render, and in `.env.local` for local testing. `APP_URL` must be the public HTTPS address, because password reset links use it.
+
+What gets sent:
+
+- **Booking confirmations** to guests, right after they book. Replies go to the restaurant's account email. If a send fails, it is retried (up to 5 times) after the next booking or when a restaurant opens its reservations page. Each reservation shows *Email de confirmação: na fila / enviado / falhou* in the dashboard.
+- **Password reset links** ("Esqueceu-se da palavra-passe?" on the login page), valid once for 1 hour. The page shows the same message whether or not the email has an account.
+- **A notice after a password change** in Definições.
+
+Without the two settings, confirmations stay *na fila* and nothing is sent. In development only, reset links are printed in the terminal running `npm run dev`.

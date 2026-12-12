@@ -5,6 +5,7 @@ import { activeTables } from '../../../lib/restaurants';
 import { planById } from '../../../lib/plans';
 import { ProfileForm, TablesEditor, HoursRulesForm } from '../../ui/setup';
 import { Notices } from '../../ui/Brand';
+import { changePasswordAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Definições do restaurante' };
@@ -13,6 +14,7 @@ const SAVED: Record<string, string> = {
   profile: 'Perfil guardado.',
   setup: 'Horários e regras de reserva guardados.',
   table: 'Mesas actualizadas.',
+  password: 'Palavra-passe alterada. As sessões noutros dispositivos foram terminadas.',
 };
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -40,6 +42,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <h2>Horários e regras de reserva</h2>
         <p className="subtle">As alterações aplicam-se às novas reservas. As reservas existentes mantêm o horário e a duração.</p>
         <HoursRulesForm restaurant={r} hours={await getHours(db, r.id)} back={back} submit="Guardar horários e regras" />
+      </section>
+      <section className="panel">
+        <h2>Palavra-passe</h2>
+        <p className="subtle">Ao alterar, as sessões abertas noutros dispositivos terminam e recebe um email de aviso em {r.email}.</p>
+        <form action={changePasswordAction} className="stack">
+          <label>Palavra-passe actual<input name="current" type="password" maxLength={128} required autoComplete="current-password" /></label>
+          <div className="form-row">
+            <label>Nova palavra-passe<input name="password" type="password" minLength={10} maxLength={128} required autoComplete="new-password" /></label>
+            <label>Confirmar nova palavra-passe<input name="confirm" type="password" minLength={10} maxLength={128} required autoComplete="new-password" /></label>
+          </div>
+          <div className="actions"><button>Alterar palavra-passe</button></div>
+        </form>
       </section>
     </main>
   );

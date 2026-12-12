@@ -215,14 +215,15 @@ export async function book(db: Database, restaurantId: number, input: BookingInp
     );
     await db
       .prepare(
-        "INSERT INTO notifications(restaurant_id,reservation_id,channel,recipient,subject,body,created_at) VALUES(?,?,'email',?,?,?,?)",
+        "INSERT INTO notifications(restaurant_id,reservation_id,channel,recipient,subject,body,reply_to,created_at) VALUES(?,?,'email',?,?,?,?,?)",
       )
       .run(
         r.id,
         id,
         email,
         `A sua mesa no restaurante ${r.name} está confirmada`,
-        `Olá ${name},\n\nA sua mesa para ${input.guests} pessoas no restaurante ${r.name}, em ${formatDate(input.date)} às ${input.time}, está confirmada.\nReferência: ${code}\n\nPara alterar ou cancelar, contacte ${r.name}${r.phone ? ` pelo ${r.phone}` : ''}.`,
+        `Olá ${name},\n\nA sua mesa para ${input.guests} pessoas no restaurante ${r.name}, em ${formatDate(input.date)} às ${input.time}, está confirmada.\nReferência: ${code}\n\nPara alterar ou cancelar, responda a este email ou contacte ${r.name}${r.phone ? ` pelo ${r.phone}` : ''}.`,
+        r.email,
         Date.now(),
       );
     await log(db, r.id, 'guest', 'reservation.created', `${input.guests} pessoas · ${input.date} ${input.time} · ${code}`);
