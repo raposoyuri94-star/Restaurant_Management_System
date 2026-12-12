@@ -1,8 +1,8 @@
 // Placeholder prices in MZN (meticais), matching the Nexzo agency site. Update here when pricing is decided.
 export const plans = [
-  { id: 'starter', name: 'Starter', price: 3500, tables: 10, blurb: 'For cafés and small dining rooms.', features: ['Up to 10 tables', 'Online booking page', 'Website booking widget', 'Reservation dashboard'] },
-  { id: 'growth', name: 'Growth', price: 6500, tables: 30, blurb: 'For busy restaurants with a full floor.', features: ['Up to 30 tables', 'Everything in Starter', 'Table assignment and no-show tracking', 'Priority support from Nexzo'] },
-  { id: 'pro', name: 'Pro', price: 10000, tables: 100, blurb: 'For large venues and multiple rooms.', features: ['Up to 100 tables', 'Everything in Growth', 'Onboarding call with Nexzo', 'Custom booking-widget styling'] },
+  { id: 'starter', name: 'Inicial', price: 3500, tables: 10, blurb: 'Para cafés e pequenas salas.', features: ['Até 10 mesas', 'Página de reservas online', 'Formulário de reservas para o site', 'Painel de reservas'] },
+  { id: 'growth', name: 'Crescimento', price: 6500, tables: 30, blurb: 'Para restaurantes com grande movimento.', features: ['Até 30 mesas', 'Tudo do plano Inicial', 'Atribuição de mesas e registo de faltas', 'Apoio prioritário da Nexzo'] },
+  { id: 'pro', name: 'Pro', price: 10000, tables: 100, blurb: 'Para espaços grandes com várias salas.', features: ['Até 100 mesas', 'Tudo do plano Crescimento', 'Chamada de configuração com a Nexzo', 'Personalização visual do formulário de reservas'] },
 ] as const;
 
 export type Plan = typeof plans[number];

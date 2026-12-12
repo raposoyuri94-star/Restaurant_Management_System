@@ -4,9 +4,10 @@ import { database } from '../../../lib/db';
 import { today, addDays } from '../../../lib/booking';
 import { planById } from '../../../lib/plans';
 import { setRestaurantStatusAction } from '../actions';
+import { subscriptionLabel, accountLabel, onboardingLabel } from '../../../lib/locale';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Restaurants' };
+export const metadata = { title: 'Restaurantes' };
 
 type Row = { id: number; name: string; slug: string; email: string; status: string; onboarding: string; created_at: number; plan: string | null; sub_status: string | null; tables: number; upcoming: number };
 
@@ -31,45 +32,45 @@ export default async function AdminRestaurants({ searchParams }: { searchParams:
 
   return (
     <main className="dashboard">
-      <header className="page-header"><div><p className="eyebrow">Platform</p><h1>Restaurants</h1></div></header>
-      {query.saved && <p className="notice success" role="status">Restaurant updated.</p>}
+      <header className="page-header"><div><p className="eyebrow">Plataforma</p><h1>Restaurantes</h1></div></header>
+      {query.saved && <p className="notice success" role="status">Restaurante actualizado.</p>}
       <section className="stats">
-        <div><span>Restaurants</span><strong>{totals.restaurants}</strong><small>{totals.onboarding} still onboarding</small></div>
-        <div><span>Active subscriptions</span><strong>{totals.active}</strong><small>Paying restaurants</small></div>
-        <div><span>Monthly revenue</span><strong>{mrr.toLocaleString('en-GB').replace(/,/g, ' ')}<em> MT</em></strong><small>From active plans</small></div>
-        <div><span>Bookings</span><strong>{totals.bookings}</strong><small>Last 30 days and upcoming</small></div>
+        <div><span>Restaurantes</span><strong>{totals.restaurants}</strong><small>{totals.onboarding} em configuração</small></div>
+        <div><span>Subscrições activas</span><strong>{totals.active}</strong><small>Restaurantes com subscrição activa</small></div>
+        <div><span>Receita mensal</span><strong>{mrr.toLocaleString('pt-MZ').replace(/,/g, ' ')}<em> MT</em></strong><small>Dos planos activos</small></div>
+        <div><span>Reservas</span><strong>{totals.bookings}</strong><small>Últimos 30 dias e futuras</small></div>
       </section>
       <section className="panel">
         <form className="toolbar">
-          <label>Search<input name="q" defaultValue={search} placeholder="Name or email" /></label>
-          <button className="secondary">Search</button>
-          {search && <Link className="text-link" href="/admin">Clear</Link>}
+          <label>Pesquisar<input name="q" defaultValue={search} placeholder="Nome ou email" /></label>
+          <button className="secondary">Pesquisar</button>
+          {search && <Link className="text-link" href="/admin">Limpar</Link>}
         </form>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>Restaurant</th><th>Plan</th><th>Setup</th><th>Tables</th><th>Upcoming</th><th>Account</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Restaurante</th><th>Plano</th><th>Configuração</th><th>Mesas</th><th>Futuras</th><th>Conta</th><th><span className="sr-only">Acções</span></th></tr></thead>
             <tbody>
               {rows.map(r => (
                 <tr key={r.id}>
-                  <td><strong>{r.name}</strong><small>{r.email}</small><small><Link href={`/book/${r.slug}`} target="_blank">Booking page ↗</Link></small></td>
-                  <td>{planById(r.plan)?.name ?? '—'}<small>{r.sub_status ?? 'no subscription'}</small></td>
-                  <td>{r.onboarding === 'done' ? 'Complete' : `At ${r.onboarding}`}</td>
+                  <td><strong>{r.name}</strong><small>{r.email}</small><small><Link href={`/book/${r.slug}`} target="_blank">Página de reservas ↗</Link></small></td>
+                  <td>{planById(r.plan)?.name ?? '—'}<small>{r.sub_status ? subscriptionLabel(r.sub_status) : 'Sem subscrição'}</small></td>
+                  <td>{onboardingLabel(r.onboarding)}</td>
                   <td>{r.tables}</td>
                   <td>{r.upcoming}</td>
-                  <td><span className={`status ${r.status === 'active' ? 'confirmed' : 'cancelled'}`}>{r.status}</span></td>
+                  <td><span className={`status ${r.status === 'active' ? 'confirmed' : 'cancelled'}`}>{accountLabel(r.status)}</span></td>
                   <td>
                     <form action={setRestaurantStatusAction}>
                       <input type="hidden" name="id" value={r.id} />
                       {r.status === 'active'
-                        ? <button name="status" value="suspended" className="text-button danger">Suspend</button>
-                        : <button name="status" value="active" className="small">Reactivate</button>}
+                        ? <button name="status" value="suspended" className="text-button danger">Suspender</button>
+                        : <button name="status" value="active" className="small">Reactivar</button>}
                     </form>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {rows.length === 0 && <div className="empty"><p>No restaurants found.</p></div>}
+          {rows.length === 0 && <div className="empty"><p>Nenhum restaurante encontrado.</p></div>}
         </div>
       </section>
     </main>

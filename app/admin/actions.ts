@@ -11,7 +11,7 @@ export async function adminLogin(form: FormData) {
   const admin = database().prepare('SELECT id,password FROM admins WHERE email=?').get(email) as { id: number; password: string } | undefined;
   const ok = !!admin && password.length <= 128 && verify(password, admin.password);
   if (ok) await startSession('admin', admin!.id);
-  redirect(ok ? '/admin' : '/admin/login?error=' + encodeURIComponent('Email or password is incorrect.'));
+  redirect(ok ? '/admin' : '/admin/login?error=' + encodeURIComponent('O email ou a palavra-passe está incorrecto.'));
 }
 
 export async function adminLogout() {
@@ -34,12 +34,12 @@ export async function adminSubscriptionAction(form: FormData) {
   const id = Number(field(form, 'id'));
   let target = '/admin/subscriptions?saved=1';
   try {
-    if (!database().prepare('SELECT 1 FROM restaurants WHERE id=?').get(id)) throw new UserError('Restaurant not found.');
+    if (!database().prepare('SELECT 1 FROM restaurants WHERE id=?').get(id)) throw new UserError('Restaurante não encontrado.');
     const actor = `admin:${admin.email}`;
     choosePlan(database(), id, field(form, 'plan'), actor);
     setSubscriptionStatus(database(), id, field(form, 'status') as SubscriptionStatus, actor);
   } catch (e) {
-    target = '/admin/subscriptions?error=' + encodeURIComponent(message(e, 'Unable to update subscription.'));
+    target = '/admin/subscriptions?error=' + encodeURIComponent(message(e, 'Não foi possível actualizar a subscrição.'));
   }
   redirect(target);
 }

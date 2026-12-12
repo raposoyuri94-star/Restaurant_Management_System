@@ -9,7 +9,7 @@ export const viewport = { themeColor: '#f6f7fb' };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const r = getRestaurant(database(), 'slug', (await params).slug);
-  return { title: r ? `Book a table at ${r.name}` : 'Booking' };
+  return { title: r ? `Reserve uma mesa no restaurante ${r.name}` : 'Reserva' };
 }
 
 export default async function Booking({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -21,10 +21,10 @@ export default async function Booking({ params, searchParams }: { params: Promis
     <main className="booking">
       <section className="booking-card">
         <header className="booking-header">
-          <p className="eyebrow">Book a table</p>
+          <p className="eyebrow">Reservar uma mesa</p>
           <h1>{r.name}</h1>
           {(r.address || r.phone) && <p className="subtle">{[r.address, r.phone].filter(Boolean).join(' · ')}</p>}
-          {r.website && <a className="text-link" href={r.website} target="_blank" rel="noreferrer">Visit website</a>}
+          {r.website && <a className="text-link" href={r.website} target="_blank" rel="noreferrer">Visitar site</a>}
         </header>
         <BookingFlow restaurant={r} query={query} surface="book" />
       </section>

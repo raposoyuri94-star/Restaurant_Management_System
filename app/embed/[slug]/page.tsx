@@ -5,7 +5,7 @@ import { BookingFlow } from '../../ui/BookingFlow';
 
 export const dynamic = 'force-dynamic';
 export const viewport = { themeColor: '#ffffff' };
-export const metadata = { title: 'Book a table', robots: { index: false } };
+export const metadata = { title: 'Reservar uma mesa', robots: { index: false } };
 
 /** Compact booking form for restaurants to place on their own website in an <iframe>. */
 export default async function Embed({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -15,11 +15,11 @@ export default async function Embed({ params, searchParams }: { params: Promise<
   if (!r) notFound();
   return (
     <main className="embed">
-      <h1>Book a table at {r.name}</h1>
+      <h1>Reserve uma mesa no restaurante {r.name}</h1>
       <BookingFlow restaurant={r} query={query} surface="embed" />
       <p className="credit small">
         <svg viewBox="3 6 26 21" aria-hidden="true"><path d="M3 6h7l12 16V6h7v21h-7L10 11v16H3Z" fill="currentColor" /></svg>
-        Reservations by Nexzo
+        Reservas por Nexzo
       </p>
     </main>
   );

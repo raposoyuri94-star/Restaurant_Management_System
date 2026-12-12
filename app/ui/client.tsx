@@ -9,7 +9,7 @@ export function NavLink({ href, children, exact = false }: { href: string; child
   return <Link href={href} className={active ? 'selected' : undefined} aria-current={active ? 'page' : undefined}>{children}</Link>;
 }
 
-export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+export function CopyButton({ text, label = 'Copiar' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button type="button" className="secondary small" onClick={async () => {
@@ -17,7 +17,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }}>
-      <span aria-live="polite">{copied ? 'Copied' : label}</span>
+      <span aria-live="polite">{copied ? 'Copiado' : label}</span>
     </button>
   );
 }

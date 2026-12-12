@@ -20,9 +20,9 @@ export function addDays(date: string, days: number) {
   return isoDate(d);
 }
 export const weekdayOf = (date: string) => new Date(date + 'T00:00:00').getDay();
-export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 export function formatDate(date: string) {
-  return new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return new Date(date + 'T00:00:00').toLocaleDateString('pt-MZ', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 // ---------- lookups ----------
@@ -42,7 +42,7 @@ export function getSubscription(db: DatabaseSync, restaurantId: number) {
 export function bookable(db: DatabaseSync, restaurant: PublicRestaurant): { ok: true } | { ok: false; reason: string } {
   const sub = getSubscription(db, restaurant.id);
   if (restaurant.status !== 'active' || restaurant.onboarding !== 'done' || sub?.status !== 'active') {
-    return { ok: false, reason: 'This restaurant isn’t taking online bookings right now. Please contact them directly.' };
+    return { ok: false, reason: 'Este restaurante não está a aceitar reservas online de momento. Contacte-o directamente.' };
   }
   return { ok: true };
 }
@@ -94,23 +94,23 @@ function openSlots(db: DatabaseSync, r: PublicRestaurant, hours: Hours[], date: 
 const nearest = (slots: string[], time: string, count: number) =>
   [...slots].sort((a, b) => Math.abs(toMinutes(a) - toMinutes(time)) - Math.abs(toMinutes(b) - toMinutes(time))).slice(0, count).sort();
 
-/** "Table available?" — and when not, the closest alternative times (same day first, then the next open days). */
+/** Finds the closest alternative times, on the same day first, then the next open days. */
 export function checkAvailability(db: DatabaseSync, r: PublicRestaurant, hours: Hours[], req: { date: string; time: string; guests: number }, now = new Date()): Availability {
   if (!Number.isInteger(req.guests) || req.guests < 1 || req.guests > r.max_party) {
-    throw new UserError(`Online bookings are for 1–${r.max_party} guests. For larger groups, please contact the restaurant.`);
+    throw new UserError(`As reservas online são para 1 a ${r.max_party} pessoas. Para grupos maiores, contacte o restaurante.`);
   }
-  if (!validDate(req.date)) throw new UserError('Choose a valid date.');
-  if (!validTime(req.time)) throw new UserError('Choose a valid time.');
+  if (!validDate(req.date)) throw new UserError('Escolha uma data válida.');
+  if (!validTime(req.time)) throw new UserError('Escolha uma hora válida.');
 
   const slots = daySlots(r, hours, req.date, now);
   if (slots.includes(req.time) && freeTable(db, r.id, req.date, req.time, r.seating_minutes, req.guests)) return { available: true };
 
   const first = today(now);
-  const reason = req.date < first ? 'That date has already passed.'
-    : req.date > addDays(first, r.max_days_ahead) ? `Bookings open up to ${r.max_days_ahead} days ahead.`
-    : !hours.some(h => h.weekday === weekdayOf(req.date)) ? 'The restaurant is closed that day.'
-    : !slots.includes(req.time) ? 'That time isn’t available for online booking.'
-    : `No table for ${req.guests} is free at ${req.time}.`;
+  const reason = req.date < first ? 'Essa data já passou.'
+    : req.date > addDays(first, r.max_days_ahead) ? `As reservas podem ser feitas com até ${r.max_days_ahead} dias de antecedência.`
+    : !hours.some(h => h.weekday === weekdayOf(req.date)) ? 'O restaurante está fechado nesse dia.'
+    : !slots.includes(req.time) ? 'Esse horário não está disponível para reservas online.'
+    : `Não há mesa para ${req.guests} disponível às ${req.time}.`;
 
   const sameDay = openSlots(db, r, hours, req.date, req.guests, now);
   if (sameDay.length) return { available: false, reason, alternatives: nearest(sameDay, req.time, 4).map(time => ({ date: req.date, time })) };
@@ -134,28 +134,28 @@ export type BookingInput = { date: string; time: string; guests: number; name: s
 /** Rechecks availability inside a write transaction, saves the reservation and queues the guest confirmation. */
 export function book(db: DatabaseSync, restaurantId: number, input: BookingInput, now = new Date()) {
   const name = input.name.trim(), email = input.email.trim(), phone = (input.phone || '').trim(), notes = (input.notes || '').trim();
-  if (!name || name.length > 100) throw new UserError('Enter your name (up to 100 characters).');
-  if (!EMAIL.test(email) || email.length > 254) throw new UserError('Enter a valid email address.');
-  if (phone.length > 30 || !/^[+\d\s().-]*$/.test(phone)) throw new UserError('Enter a valid phone number.');
-  if (notes.length > 500) throw new UserError('Keep notes under 500 characters.');
+  if (!name || name.length > 100) throw new UserError('Introduza o seu nome (até 100 caracteres).');
+  if (!EMAIL.test(email) || email.length > 254) throw new UserError('Introduza um endereço de email válido.');
+  if (phone.length > 30 || !/^[+\d\s().-]*$/.test(phone)) throw new UserError('Introduza um número de telefone válido.');
+  if (notes.length > 500) throw new UserError('As observações devem ter no máximo 500 caracteres.');
 
   db.exec('BEGIN IMMEDIATE');
   try {
     const r = getRestaurant(db, 'id', restaurantId);
-    if (!r) throw new UserError('Restaurant not found.');
+    if (!r) throw new UserError('Restaurante não encontrado.');
     const open = bookable(db, r);
     if (!open.ok) throw new UserError(open.reason);
     const check = checkAvailability(db, r, getHours(db, r.id), input, now);
-    if (!check.available) throw new UserError(`${check.reason} Please choose another time.`);
+    if (!check.available) throw new UserError(`${check.reason} Escolha outro horário.`);
     const table = freeTable(db, r.id, input.date, input.time, r.seating_minutes, input.guests)!;
     const code = newCode();
     const id = Number(db.prepare(`INSERT INTO reservations(restaurant_id,table_id,name,email,phone,notes,date,time,guests,duration,status,code,created_at)
       VALUES(?,?,?,?,?,?,?,?,?,?,'confirmed',?,?)`).run(r.id, table, name, email, phone, notes, input.date, input.time, input.guests, r.seating_minutes, code, Date.now()).lastInsertRowid);
     db.prepare("INSERT INTO notifications(restaurant_id,reservation_id,channel,recipient,subject,body,created_at) VALUES(?,?,'email',?,?,?,?)").run(
-      r.id, id, email, `Your table at ${r.name} is confirmed`,
-      `Hi ${name},\n\nYour table for ${input.guests} at ${r.name} on ${formatDate(input.date)} at ${input.time} is confirmed.\nReference: ${code}\n\nTo change or cancel, contact ${r.name}${r.phone ? ` on ${r.phone}` : ''}.`,
+      r.id, id, email, `A sua mesa no restaurante ${r.name} está confirmada`,
+      `Olá ${name},\n\nA sua mesa para ${input.guests} pessoas no restaurante ${r.name}, em ${formatDate(input.date)} às ${input.time}, está confirmada.\nReferência: ${code}\n\nPara alterar ou cancelar, contacte ${r.name}${r.phone ? ` pelo ${r.phone}` : ''}.`,
       Date.now());
-    log(db, r.id, 'guest', 'reservation.created', `${input.guests} guests · ${input.date} ${input.time} · ${code}`);
+    log(db, r.id, 'guest', 'reservation.created', `${input.guests} pessoas · ${input.date} ${input.time} · ${code}`);
     db.exec('COMMIT');
     return { id, code };
   } catch (error) {
@@ -170,15 +170,15 @@ export function assignTable(db: DatabaseSync, restaurantId: number, reservationI
   try {
     const res = db.prepare('SELECT id,date,time,guests,duration,status,table_id FROM reservations WHERE id=? AND restaurant_id=?').get(reservationId, restaurantId) as
       { id: number; date: string; time: string; guests: number; duration: number; status: ReservationStatus; table_id: number } | undefined;
-    if (!res) throw new UserError('Reservation not found.');
-    if (res.status !== 'confirmed' && res.status !== 'seated') throw new UserError('Only upcoming or seated bookings can change table.');
+    if (!res) throw new UserError('Reserva não encontrada.');
+    if (res.status !== 'confirmed' && res.status !== 'seated') throw new UserError('Só é possível mudar a mesa de reservas confirmadas ou com clientes sentados.');
     const table = db.prepare('SELECT id,name,capacity FROM tables WHERE id=? AND restaurant_id=? AND archived=0').get(tableId, restaurantId) as { id: number; name: string; capacity: number } | undefined;
-    if (!table) throw new UserError('Table not found.');
-    if (table.capacity < res.guests) throw new UserError(`${table.name} seats ${table.capacity}; this party has ${res.guests}.`);
+    if (!table) throw new UserError('Mesa não encontrada.');
+    if (table.capacity < res.guests) throw new UserError(`${table.name} tem ${table.capacity} lugares; este grupo tem ${res.guests} pessoas.`);
     const start = toMinutes(res.time);
     const clash = db.prepare(`SELECT 1 FROM reservations r WHERE r.table_id=? AND r.date=? AND r.id<>? AND r.status IN ${ACTIVE} AND ${START} < ? AND ? < ${START} + r.duration`)
       .get(table.id, res.date, res.id, start + res.duration, start);
-    if (clash) throw new UserError(`${table.name} is already booked at that time.`);
+    if (clash) throw new UserError(`${table.name} já está reservada nesse horário.`);
     db.prepare('UPDATE reservations SET table_id=? WHERE id=?').run(table.id, res.id);
     log(db, restaurantId, actor, 'reservation.table_assigned', `#${res.id} → ${table.name}`);
     db.exec('COMMIT');
@@ -193,7 +193,7 @@ export const TRANSITIONS: Record<string, ReservationStatus[]> = { seated: ['conf
 
 export function setStatus(db: DatabaseSync, restaurantId: number, reservationId: number, status: string, actor: string) {
   const from = TRANSITIONS[status];
-  if (!from) throw new UserError('Unknown status.');
+  if (!from) throw new UserError('Estado desconhecido.');
   const changed = db.prepare(`UPDATE reservations SET status=? WHERE id=? AND restaurant_id=? AND status IN (${from.map(() => '?').join(',')})`)
     .run(status, reservationId, restaurantId, ...from).changes;
   if (changed) log(db, restaurantId, actor, `reservation.${status}`, `#${reservationId}`);
