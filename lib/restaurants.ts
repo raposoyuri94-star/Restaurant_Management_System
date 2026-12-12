@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
-import { UserError, hash, log, ONBOARDING_STEPS, type Hours, type OnboardingStep, type SubscriptionStatus, type Table } from './db.ts';
-import { validTime, toMinutes, today, getSubscription, type Rules } from './booking.ts';
+import { UserError, hash, log, ONBOARDING_STEPS, type Hours, type OnboardingStep, type SubscriptionStatus, type Table, type TableBlock } from './db.ts';
+import { validTime, validDate, fromMinutes, toMinutes, today, getSubscription, type Rules } from './booking.ts';
 import { planById } from './plans.ts';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -106,7 +106,7 @@ export function saveSetup(db: DatabaseSync, restaurantId: number, hours: Hours[]
 }
 
 export const activeTables = (db: DatabaseSync, restaurantId: number) =>
-  db.prepare('SELECT id,name,capacity FROM tables WHERE restaurant_id=? AND archived=0 ORDER BY id').all(restaurantId) as Table[];
+  db.prepare('SELECT id,name,capacity,online FROM tables WHERE restaurant_id=? AND archived=0 ORDER BY id').all(restaurantId) as Table[];
 
 export function addTable(db: DatabaseSync, restaurantId: number, name: string, capacity: number, actor: string) {
   name = name.trim();
@@ -127,6 +127,58 @@ export function removeTable(db: DatabaseSync, restaurantId: number, tableId: num
   db.prepare('UPDATE tables SET archived=1 WHERE id=?').run(tableId);
   log(db, restaurantId, actor, 'table.removed', table.name);
 }
+
+// ---------- table availability ----------
+const ownTable = (db: DatabaseSync, restaurantId: number, tableId: number) =>
+  db.prepare('SELECT id,name FROM tables WHERE id=? AND restaurant_id=? AND archived=0').get(tableId, restaurantId) as { id: number; name: string } | undefined;
+
+/** Takes a table in or out of online booking. Staff can still seat guests at an offline table. */
+export function setTableOnline(db: DatabaseSync, restaurantId: number, tableId: number, online: boolean, actor: string) {
+  const table = ownTable(db, restaurantId, tableId);
+  if (!table) throw new UserError('Mesa não encontrada.');
+  if (db.prepare('UPDATE tables SET online=? WHERE id=? AND online<>?').run(online ? 1 : 0, table.id, online ? 1 : 0).changes) {
+    log(db, restaurantId, actor, online ? 'table.online' : 'table.offline', table.name);
+  }
+}
+
+export const formatBlock = (b: Pick<TableBlock, 'start_min' | 'end_min'>) =>
+  b.start_min === 0 && b.end_min === 1440 ? 'todo o dia' : `${fromMinutes(b.start_min)}–${fromMinutes(b.end_min)}`;
+
+/** Makes a table unavailable on `date` for [from, to), or all day. Refused while a live booking overlaps. */
+export function blockTable(db: DatabaseSync, restaurantId: number, input: { tableId: number; date: string; from: string; to: string; allDay: boolean; reason: string }, actor: string) {
+  const table = ownTable(db, restaurantId, input.tableId);
+  if (!table) throw new UserError('Mesa não encontrada.');
+  if (!validDate(input.date)) throw new UserError('Escolha uma data válida.');
+  if (input.date < today()) throw new UserError('Não é possível bloquear mesas em dias que já passaram.');
+  const reason = input.reason.trim();
+  if (reason.length > 80) throw new UserError('Use um motivo com até 80 caracteres.');
+  let start = 0, end = 1440;
+  if (!input.allDay) {
+    if (!validTime(input.from) || !validTime(input.to) || toMinutes(input.to) <= toMinutes(input.from)) {
+      throw new UserError('Indique uma hora de fim posterior à hora de início.');
+    }
+    start = toMinutes(input.from); end = toMinutes(input.to);
+  }
+  const clash = db.prepare(`SELECT name,time FROM reservations r WHERE r.table_id=? AND r.date=? AND r.status IN ('confirmed','seated')
+    AND (CAST(substr(r.time,1,2) AS INTEGER)*60+CAST(substr(r.time,4,2) AS INTEGER)) < ?
+    AND ? < (CAST(substr(r.time,1,2) AS INTEGER)*60+CAST(substr(r.time,4,2) AS INTEGER)) + r.duration ORDER BY r.time LIMIT 1`)
+    .get(table.id, input.date, end, start) as { name: string; time: string } | undefined;
+  if (clash) throw new UserError(`${table.name} tem uma reserva nesse período (${clash.name}, às ${clash.time}). Mova-a primeiro para outra mesa.`);
+  db.prepare('INSERT INTO table_blocks(restaurant_id,table_id,date,start_min,end_min,reason,created_at) VALUES(?,?,?,?,?,?,?)')
+    .run(restaurantId, table.id, input.date, start, end, reason, Date.now());
+  log(db, restaurantId, actor, 'table.blocked', `${table.name} · ${input.date} ${formatBlock({ start_min: start, end_min: end })}${reason ? ` · ${reason}` : ''}`);
+}
+
+export function unblockTable(db: DatabaseSync, restaurantId: number, blockId: number, actor: string) {
+  const block = db.prepare('SELECT b.id,b.date,b.start_min,b.end_min,t.name FROM table_blocks b JOIN tables t ON t.id=b.table_id WHERE b.id=? AND b.restaurant_id=?')
+    .get(blockId, restaurantId) as { id: number; date: string; start_min: number; end_min: number; name: string } | undefined;
+  if (!block) throw new UserError('Bloqueio não encontrado.');
+  db.prepare('DELETE FROM table_blocks WHERE id=?').run(block.id);
+  log(db, restaurantId, actor, 'table.unblocked', `${block.name} · ${block.date} ${formatBlock(block)}`);
+}
+
+export const blocksOn = (db: DatabaseSync, restaurantId: number, date: string) =>
+  db.prepare('SELECT id,table_id,start_min,end_min,reason FROM table_blocks WHERE restaurant_id=? AND date=? ORDER BY start_min').all(restaurantId, date) as TableBlock[];
 
 // ---------- subscriptions ----------
 export function choosePlan(db: DatabaseSync, restaurantId: number, planId: string, actor: string) {

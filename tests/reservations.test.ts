@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { connect, hash, verify, UserError } from '../lib/db.ts';
 import { book, checkAvailability, daySlots, assignTable, setStatus, getRestaurant, getHours, bookable } from '../lib/booking.ts';
-import { createRestaurant, saveSetup, choosePlan, setSubscriptionStatus, advanceOnboarding, addTable, removeTable } from '../lib/restaurants.ts';
+import { createRestaurant, saveSetup, choosePlan, setSubscriptionStatus, advanceOnboarding, addTable, removeTable, setTableOnline, blockTable, unblockTable, blocksOn } from '../lib/restaurants.ts';
 
 const NOW = new Date(2099, 0, 1, 10, 0); // Thursday 1 Jan 2099, 10:00 local
 const DATE = '2099-01-02';
@@ -189,4 +189,45 @@ test('passwords are salted and verified', () => {
   assert.ok(verify('a-long-password', value));
   assert.ok(!verify('wrong-password', value));
   assert.notEqual(value, hash('a-long-password'));
+});
+
+test('tables can be taken out of online booking or blocked for a period', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'r@example.com', [2, 2]);
+  const [t1, t2] = (db.prepare('SELECT id FROM tables WHERE restaurant_id=? ORDER BY id').all(id) as { id: number }[]).map(t => t.id);
+  const tableOf = (res: number) => (db.prepare('SELECT table_id FROM reservations WHERE id=?').get(res) as { table_id: number }).table_id;
+
+  // offline: skipped by online booking, still usable by staff
+  setTableOnline(db, id, t1, false, 'owner');
+  const a = book(db, id, guest, NOW);
+  assert.equal(tableOf(a.id), t2);
+  assert.throws(() => book(db, id, guest, NOW), /Não há mesa/);
+  assignTable(db, id, a.id, t1, 'staff');
+  setTableOnline(db, id, t1, true, 'owner');
+
+  // blocked period: no online booking, no staff moves onto it
+  blockTable(db, id, { tableId: t2, date: DATE, from: '18:00', to: '20:00', allDay: false, reason: 'Evento privado' }, 'owner');
+  assert.throws(() => book(db, id, guest, NOW), /Não há mesa/); // t1 holds Ana, t2 blocked
+  assert.throws(() => assignTable(db, id, a.id, t2, 'staff'), /indisponível/);
+  assert.doesNotThrow(() => book(db, id, { ...guest, time: '20:00' }, NOW)); // after the block
+
+  // a block can't hide an existing booking, and needs a sensible range
+  assert.throws(() => blockTable(db, id, { tableId: t1, date: DATE, from: '17:00', to: '18:30', allDay: false, reason: '' }, 'owner'), /tem uma reserva/);
+  assert.throws(() => blockTable(db, id, { tableId: t1, date: DATE, from: '20:00', to: '19:00', allDay: false, reason: '' }, 'owner'), /posterior/);
+
+  // unblocking frees the table again
+  const [block] = blocksOn(db, id, DATE);
+  assert.equal(block.reason, 'Evento privado');
+  unblockTable(db, id, block.id, 'owner');
+  assert.equal(blocksOn(db, id, DATE).length, 0);
+
+  // all-day blocks
+  for (const tableId of [t1, t2]) blockTable(db, id, { tableId, date: '2099-01-03', from: '', to: '', allDay: true, reason: '' }, 'owner');
+  assert.throws(() => book(db, id, { ...guest, date: '2099-01-03' }, NOW), /Não há mesa/);
+
+  // tenant boundary
+  const other = restaurant(db, 'x@example.com', [2]);
+  assert.throws(() => setTableOnline(db, other, t1, false, 'x'), /não encontrada/);
+  assert.throws(() => unblockTable(db, other, blocksOn(db, id, '2099-01-03')[0].id, 'x'), /não encontrado/);
+  db.close();
 });

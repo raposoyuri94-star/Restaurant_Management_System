@@ -1,4 +1,4 @@
-import { saveProfileAction, saveSetupAction, addTableAction, removeTableAction, choosePlanAction } from '../actions';
+import { saveProfileAction, saveSetupAction, addTableAction, removeTableAction, setTableOnlineAction, choosePlanAction } from '../actions';
 import { WEEKDAYS } from '../../lib/booking';
 import { plans, formatPrice } from '../../lib/plans';
 import type { Hours, PublicRestaurant, Table } from '../../lib/db';
@@ -25,10 +25,17 @@ export function TablesEditor({ tables, back, limit }: { tables: Table[]; back: s
       <div className="section-heading compact">
         <div><h3>Mesas</h3><p>{tables.length} mesas · {seats} lugares{limit ? ` · limite do plano: ${limit}` : ''}</p></div>
       </div>
+      <p className="hint">Mesas marcadas como <strong>só no local</strong> não recebem reservas online, mas a equipa pode sentar clientes nelas. Para bloquear uma mesa num dia ou horário, use a sala na página de serviço.</p>
       <ul className="table-chips">
         {tables.map(t => (
-          <li key={t.id}>
+          <li key={t.id} className={t.online ? '' : 'offline'}>
             <span><strong>{t.name}</strong>{t.capacity} lugares</span>
+            <form action={setTableOnlineAction}>
+              <input type="hidden" name="back" value={back} /><input type="hidden" name="id" value={t.id} /><input type="hidden" name="online" value={t.online ? '0' : '1'} />
+              <button className={`availability-toggle ${t.online ? 'on' : 'off'}`} aria-pressed={!!t.online} aria-label={`${t.name}: ${t.online ? 'disponível para reservas online' : 'só no local'}. Tocar para alterar.`}>
+                {t.online ? 'Online' : 'Só no local'}
+              </button>
+            </form>
             <form action={removeTableAction}>
               <input type="hidden" name="back" value={back} /><input type="hidden" name="id" value={t.id} />
               <button className="icon-button" aria-label={`Remover ${t.name}`} title="Remover">×</button>

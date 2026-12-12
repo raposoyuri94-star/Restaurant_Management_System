@@ -74,14 +74,18 @@ export function allTimes(rules: Rules, hours: Hours[]) {
 
 const ACTIVE = "('confirmed','seated')";
 const START = '(CAST(substr(r.time,1,2) AS INTEGER)*60+CAST(substr(r.time,4,2) AS INTEGER))';
+/** True when a staff block overlaps [?, ?) on table t for date ?. Params: date, end, start. */
+const BLOCKED = 'EXISTS(SELECT 1 FROM table_blocks b WHERE b.table_id=t.id AND b.date=? AND b.start_min < ? AND ? < b.end_min)';
 
-/** Smallest free table that fits the party for [time, time+duration), or undefined. */
+/** Smallest free table that fits the party for [time, time+duration), or undefined.
+ *  Skips tables taken out of online booking and tables blocked by staff for that period. */
 export function freeTable(db: DatabaseSync, restaurantId: number, date: string, time: string, duration: number, guests: number, excludeReservation = 0) {
   const start = toMinutes(time);
-  const row = db.prepare(`SELECT t.id FROM tables t WHERE t.restaurant_id=? AND t.archived=0 AND t.capacity>=?
+  const row = db.prepare(`SELECT t.id FROM tables t WHERE t.restaurant_id=? AND t.archived=0 AND t.online=1 AND t.capacity>=?
+    AND NOT ${BLOCKED}
     AND NOT EXISTS(SELECT 1 FROM reservations r WHERE r.table_id=t.id AND r.date=? AND r.id<>? AND r.status IN ${ACTIVE}
       AND ${START} < ? AND ? < ${START} + r.duration)
-    ORDER BY t.capacity, t.id LIMIT 1`).get(restaurantId, guests, date, excludeReservation, start + duration, start) as { id: number } | undefined;
+    ORDER BY t.capacity, t.id LIMIT 1`).get(restaurantId, guests, date, start + duration, start, date, excludeReservation, start + duration, start) as { id: number } | undefined;
   return row?.id;
 }
 
@@ -179,6 +183,8 @@ export function assignTable(db: DatabaseSync, restaurantId: number, reservationI
     const clash = db.prepare(`SELECT 1 FROM reservations r WHERE r.table_id=? AND r.date=? AND r.id<>? AND r.status IN ${ACTIVE} AND ${START} < ? AND ? < ${START} + r.duration`)
       .get(table.id, res.date, res.id, start + res.duration, start);
     if (clash) throw new UserError(`${table.name} já está reservada nesse horário.`);
+    const blocked = db.prepare(`SELECT 1 FROM tables t WHERE t.id=? AND ${BLOCKED}`).get(table.id, res.date, start + res.duration, start);
+    if (blocked) throw new UserError(`${table.name} está indisponível nesse horário.`);
     db.prepare('UPDATE reservations SET table_id=? WHERE id=?').run(table.id, res.id);
     log(db, restaurantId, actor, 'reservation.table_assigned', `#${res.id} → ${table.name}`);
     db.exec('COMMIT');

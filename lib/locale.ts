@@ -24,5 +24,7 @@ const events: Record<string, string> = {
   'reservation.table_assigned': 'Mesa atribuída', 'reservation.seated': 'Clientes sentados',
   'reservation.completed': 'Visita concluída', 'reservation.cancelled': 'Reserva cancelada',
   'reservation.no_show': 'Falta registada', 'table.added': 'Mesa adicionada', 'table.removed': 'Mesa removida',
+  'table.online': 'Mesa disponível online', 'table.offline': 'Mesa fora das reservas online',
+  'table.blocked': 'Mesa bloqueada', 'table.unblocked': 'Mesa desbloqueada',
 };
 export const activityLabel = (event: string) => events[event] ?? 'Actividade registada';

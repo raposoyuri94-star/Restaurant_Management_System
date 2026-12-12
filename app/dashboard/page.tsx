@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { requireRestaurant } from '../../lib/auth';
 import { database, type Reservation } from '../../lib/db';
-import { getHours, allTimes, today, validDate, validTime, toMinutes, formatDate, addDays } from '../../lib/booking';
-import { activeTables } from '../../lib/restaurants';
-import { updateReservationAction, assignTableAction } from '../actions';
+import { getHours, allTimes, today, validDate, validTime, toMinutes, fromMinutes, formatDate, addDays } from '../../lib/booking';
+import { activeTables, blocksOn, formatBlock } from '../../lib/restaurants';
+import { updateReservationAction, assignTableAction, blockTableAction, unblockTableAction } from '../actions';
 import { notificationLabel } from '../../lib/locale';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +29,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const active = reservations.filter(x => x.status === 'confirmed' || x.status === 'seated');
   const at = toMinutes(time);
   const holding = new Map(active.filter(x => at >= toMinutes(x.time) && at < toMinutes(x.time) + x.duration).map(x => [x.table_id, x]));
+  const blocks = blocksOn(db, r.id, date);
+  const blockedNow = new Map(blocks.filter(b => at >= b.start_min && at < b.end_min).map(b => [b.table_id, b]));
+  const unavailable = new Set([...holding.keys(), ...blockedNow.keys()]);
   const counts = Object.fromEntries(Object.keys(LABEL).map(s => [s, reservations.filter(x => x.status === s).length]));
 
   return (
@@ -42,6 +45,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </header>
       {query.welcome && <p className="notice success" role="status">A sua subscrição está activa e a página de reservas está disponível. Próximo passo: <Link href="/dashboard/website">adicione o formulário de reservas ao seu site</Link>.</p>}
       {query.error && <p className="notice error" role="alert">{query.error}</p>}
+      {query.saved === 'table' && !query.error && <p className="notice success" role="status">Disponibilidade da mesa actualizada.</p>}
 
       <form className="toolbar">
         <Link className="button secondary small" href={`/dashboard?date=${addDays(date, -1)}&time=${time}`} aria-label="Dia anterior">←</Link>
@@ -55,23 +59,53 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <section className="stats">
         <div><span>Reservas</span><strong>{active.length}</strong><small>Confirmados e sentados</small></div>
         <div><span>Clientes esperados</span><strong>{active.reduce((n, x) => n + x.guests, 0)}</strong><small>Para este dia</small></div>
-        <div><span>Mesas livres</span><strong>{tables.length - holding.size}<em> / {tables.length}</em></strong><small>Às {time}</small></div>
+        <div><span>Mesas livres</span><strong>{tables.length - unavailable.size}<em> / {tables.length}</em></strong><small>Às {time}</small></div>
         <div><span>Resultados</span><strong>{counts.completed}<em> concluídas</em></strong><small>{counts.no_show} faltas · {counts.cancelled} canceladas</small></div>
       </section>
 
       <section className="panel">
         <div className="section-heading">
           <div><h2>Sala</h2><p>Ocupação das mesas às {time}</p></div>
-          <div className="legend"><span className="free">Livre</span><span className="booked">Reservada</span><span className="seated">Sentados</span></div>
+          <div className="legend"><span className="free">Livre</span><span className="booked">Reservada</span><span className="seated">Sentados</span><span className="blocked">Indisponível</span></div>
         </div>
         <div className="floor">
           {tables.map(t => {
             const res = holding.get(t.id);
+            const blockNow = blockedNow.get(t.id);
+            const own = blocks.filter(b => b.table_id === t.id);
             return (
-              <div key={t.id} className={`dining-table ${res ? res.status : 'free'}`}>
+              <div key={t.id} className={`dining-table ${blockNow ? 'blocked' : res ? res.status : 'free'}`}>
                 <strong>{t.name}</strong>
-                <span>{t.capacity} lugares</span>
-                <small>{res ? `${res.name.split(' ')[0]} · ${res.guests} · ${res.time}` : 'Livre'}</small>
+                <span>{t.capacity} lugares{!t.online && ' · só no local'}</span>
+                <small>{blockNow ? 'Indisponível' : res ? `${res.name.split(' ')[0]} · ${res.guests} · ${res.time}` : 'Livre'}</small>
+                {own.length > 0 && (
+                  <ul className="table-blocks" aria-label={`Bloqueios de ${t.name}`}>
+                    {own.map(b => (
+                      <li key={b.id}>
+                        <span>{formatBlock(b)}{b.reason && ` · ${b.reason}`}</span>
+                        <form action={unblockTableAction}>
+                          <input type="hidden" name="id" value={b.id} /><input type="hidden" name="back" value={back} />
+                          <button className="icon-button" aria-label={`Desbloquear ${t.name}, ${formatBlock(b)}`} title="Desbloquear">×</button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {date >= today() && (
+                  <details className="block-form">
+                    <summary>Bloquear</summary>
+                    <form action={blockTableAction} className="stack">
+                      <input type="hidden" name="id" value={t.id} /><input type="hidden" name="date" value={date} /><input type="hidden" name="back" value={back} />
+                      <div className="form-row">
+                        <label>Das<input type="time" name="from" defaultValue={time} step={900} /></label>
+                        <label>Até<input type="time" name="to" defaultValue={fromMinutes(Math.min(at + 120, 1425))} step={900} /></label>
+                      </div>
+                      <label className="check"><input type="checkbox" name="all_day" />Todo o dia</label>
+                      <label>Motivo <span>(opcional)</span><input name="reason" maxLength={80} placeholder="Evento privado" /></label>
+                      <button className="small">Bloquear mesa</button>
+                    </form>
+                  </details>
+                )}
               </div>
             );
           })}

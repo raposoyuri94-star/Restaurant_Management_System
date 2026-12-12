@@ -13,6 +13,7 @@ const schema = `
   CREATE TABLE IF NOT EXISTS subscriptions(restaurant_id INTEGER PRIMARY KEY REFERENCES restaurants(id), plan TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'inactive', started_at INTEGER, renews_at INTEGER, updated_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, restaurant_id INTEGER NOT NULL REFERENCES restaurants(id), reservation_id INTEGER REFERENCES reservations(id), channel TEXT NOT NULL, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, restaurant_id INTEGER REFERENCES restaurants(id), actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS table_blocks(id INTEGER PRIMARY KEY, restaurant_id INTEGER NOT NULL REFERENCES restaurants(id), table_id INTEGER NOT NULL REFERENCES tables(id), date TEXT NOT NULL, start_min INTEGER NOT NULL, end_min INTEGER NOT NULL CHECK(end_min > start_min), reason TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY, admin_id INTEGER NOT NULL REFERENCES admins(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
 `;
@@ -43,7 +44,7 @@ export function connect(filename?: string) {
     min_notice_minutes: 'INTEGER NOT NULL DEFAULT 60',
     created_at: 'INTEGER NOT NULL DEFAULT 0',
   });
-  addColumns(db, 'tables', { archived: 'INTEGER NOT NULL DEFAULT 0' });
+  addColumns(db, 'tables', { archived: 'INTEGER NOT NULL DEFAULT 0', online: 'INTEGER NOT NULL DEFAULT 1' });
   addColumns(db, 'reservations', {
     phone: "TEXT NOT NULL DEFAULT ''",
     notes: "TEXT NOT NULL DEFAULT ''",
@@ -55,6 +56,7 @@ export function connect(filename?: string) {
     CREATE UNIQUE INDEX IF NOT EXISTS reservations_code ON reservations(code);
     CREATE INDEX IF NOT EXISTS reservations_day ON reservations(restaurant_id, date);
     CREATE INDEX IF NOT EXISTS activity_recent ON activity(created_at);
+    CREATE INDEX IF NOT EXISTS table_blocks_day ON table_blocks(table_id, date);
   `);
   return db;
 }
@@ -87,7 +89,9 @@ export type Restaurant = {
   created_at: number;
 };
 export type PublicRestaurant = Omit<Restaurant, 'password'>;
-export type Table = { id: number; name: string; capacity: number };
+/** `online`: 1 when online bookings may use the table; staff can always seat guests at it. */
+export type Table = { id: number; name: string; capacity: number; online: number };
+export type TableBlock = { id: number; table_id: number; start_min: number; end_min: number; reason: string };
 export type Hours = { weekday: number; open: string; close: string };
 export type Subscription = { restaurant_id: number; plan: string; status: SubscriptionStatus; started_at: number | null; renews_at: number | null; updated_at: number };
 export type SubscriptionStatus = 'inactive' | 'active' | 'past_due' | 'cancelled';
