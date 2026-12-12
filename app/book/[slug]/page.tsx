@@ -3,9 +3,14 @@ import { database } from '../../../lib/db';
 import { getRestaurant } from '../../../lib/booking';
 import { BookingFlow } from '../../ui/BookingFlow';
 import { Credit } from '../../ui/Brand';
+import { brandOf, brandVars, pageBackground } from '../../../lib/brand';
 
 export const dynamic = 'force-dynamic';
-export const viewport = { themeColor: '#f6f7fb' };
+
+export async function generateViewport({ params }: { params: Promise<{ slug: string }> }) {
+  const r = getRestaurant(database(), 'slug', (await params).slug);
+  return { themeColor: r ? pageBackground(brandOf(r)) : '#f6f7fb' };
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const r = getRestaurant(database(), 'slug', (await params).slug);
@@ -18,7 +23,7 @@ export default async function Booking({ params, searchParams }: { params: Promis
   const r = getRestaurant(database(), 'slug', slug);
   if (!r) notFound();
   return (
-    <main className="booking">
+    <main className="booking themed" style={brandVars(brandOf(r)) as React.CSSProperties}>
       <section className="booking-card">
         <header className="booking-header">
           <p className="eyebrow">Reservar uma mesa</p>

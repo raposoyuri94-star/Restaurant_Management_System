@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { database, verify, message, type Hours, type Restaurant } from '../lib/db.ts';
 import { startSession, endSession, requireRestaurant } from '../lib/auth.ts';
 import { book, assignTable, setStatus, getRestaurant, getSubscription } from '../lib/booking.ts';
-import { createRestaurant, validateCredentials, advanceOnboarding, saveProfile, saveSetup, addTable, removeTable, setTableOnline, blockTable, unblockTable, choosePlan, setSubscriptionStatus } from '../lib/restaurants.ts';
+import { createRestaurant, validateCredentials, advanceOnboarding, saveProfile, saveSetup, addTable, removeTable, saveBrand, setTableOnline, blockTable, unblockTable, choosePlan, setSubscriptionStatus } from '../lib/restaurants.ts';
 
 const field = (f: FormData, name: string) => String(f.get(name) ?? '').trim();
 const int = (f: FormData, name: string) => Number(field(f, name));
@@ -95,6 +95,13 @@ export async function addTableAction(form: FormData) {
 export async function removeTableAction(form: FormData) {
   const r = await requireRestaurant();
   await attempt(safePath(field(form, 'back'), '/dashboard/settings'), () => removeTable(database(), r.id, int(form, 'id'), r.email), 'table');
+}
+
+export async function saveBrandAction(form: FormData) {
+  const r = await requireRestaurant();
+  await attempt('/dashboard/website', () => { saveBrand(database(), r.id, {
+    color: field(form, 'color'), label: field(form, 'label'), font: field(form, 'font'), corners: field(form, 'corners'), background: field(form, 'background'),
+  }, r.email); }, 'brand');
 }
 
 export async function setTableOnlineAction(form: FormData) {

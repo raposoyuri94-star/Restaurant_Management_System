@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { UserError, hash, log, ONBOARDING_STEPS, type Hours, type OnboardingStep, type SubscriptionStatus, type Table, type TableBlock } from './db.ts';
 import { validTime, validDate, fromMinutes, toMinutes, today, getSubscription, type Rules } from './booking.ts';
 import { planById } from './plans.ts';
+import { parseBrand, type Brand } from './brand.ts';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DAY = 86_400_000;
@@ -126,6 +127,16 @@ export function removeTable(db: DatabaseSync, restaurantId: number, tableId: num
   if (upcoming.n) throw new UserError(`${table.name} tem ${upcoming.n} reservas futuras. Mova-as primeiro para outra mesa.`);
   db.prepare('UPDATE tables SET archived=1 WHERE id=?').run(tableId);
   log(db, restaurantId, actor, 'table.removed', table.name);
+}
+
+// ---------- booking brand ----------
+/** Saves the booking button and booking-page look. Returns the cleaned values. */
+export function saveBrand(db: DatabaseSync, restaurantId: number, input: Partial<Record<keyof Brand, string>>, actor: string) {
+  const b = parseBrand(input);
+  db.prepare('UPDATE restaurants SET brand_color=?,button_label=?,brand_font=?,brand_corners=?,brand_background=? WHERE id=?')
+    .run(b.color, b.label, b.font, b.corners, b.background, restaurantId);
+  log(db, restaurantId, actor, 'restaurant.brand_updated', `${b.label} · ${b.color}`);
+  return b;
 }
 
 // ---------- table availability ----------

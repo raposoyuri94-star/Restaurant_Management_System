@@ -43,6 +43,11 @@ export function connect(filename?: string) {
     max_days_ahead: 'INTEGER NOT NULL DEFAULT 60',
     min_notice_minutes: 'INTEGER NOT NULL DEFAULT 60',
     created_at: 'INTEGER NOT NULL DEFAULT 0',
+    brand_color: "TEXT NOT NULL DEFAULT '#3358ff'",
+    button_label: "TEXT NOT NULL DEFAULT 'Reservar mesa'",
+    brand_font: "TEXT NOT NULL DEFAULT 'modern'",
+    brand_corners: "TEXT NOT NULL DEFAULT 'rounded'",
+    brand_background: "TEXT NOT NULL DEFAULT 'light'",
   });
   addColumns(db, 'tables', { archived: 'INTEGER NOT NULL DEFAULT 0', online: 'INTEGER NOT NULL DEFAULT 1' });
   addColumns(db, 'reservations', {
@@ -74,8 +79,8 @@ export function verify(password: string, stored: string) {
   return timingSafeEqual(scryptSync(password, salt, 64), Buffer.from(key, 'hex'));
 }
 
-/** Error whose message is safe to show to the person who caused it. */
-export class UserError extends Error {}
+import { UserError } from './errors.ts';
+export { UserError };
 export const message = (e: unknown, fallback: string) => e instanceof UserError ? e.message : fallback;
 
 export const ONBOARDING_STEPS = ['profile', 'setup', 'plan', 'activate', 'done'] as const;
@@ -87,6 +92,7 @@ export type Restaurant = {
   status: 'active' | 'suspended'; onboarding: OnboardingStep;
   slot_interval: number; seating_minutes: number; max_party: number; max_days_ahead: number; min_notice_minutes: number;
   created_at: number;
+  brand_color: string; button_label: string; brand_font: string; brand_corners: string; brand_background: string;
 };
 export type PublicRestaurant = Omit<Restaurant, 'password'>;
 /** `online`: 1 when online bookings may use the table; staff can always seat guests at it. */
@@ -101,7 +107,7 @@ export type Reservation = {
   guests: number; duration: number; status: ReservationStatus; table_name: string; table_id: number; code: string | null;
 };
 
-export const RESTAURANT_COLUMNS = 'id,name,slug,email,phone,address,website,status,onboarding,slot_interval,seating_minutes,max_party,max_days_ahead,min_notice_minutes,created_at';
+export const RESTAURANT_COLUMNS = 'id,name,slug,email,phone,address,website,status,onboarding,slot_interval,seating_minutes,max_party,max_days_ahead,min_notice_minutes,created_at,brand_color,button_label,brand_font,brand_corners,brand_background';
 
 export function log(db: DatabaseSync, restaurantId: number | null, actor: string, action: string, detail = '') {
   db.prepare('INSERT INTO activity(restaurant_id,actor,action,detail,created_at) VALUES(?,?,?,?,?)').run(restaurantId, actor, action, detail, Date.now());

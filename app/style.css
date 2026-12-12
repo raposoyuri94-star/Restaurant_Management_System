@@ -481,3 +481,131 @@ button:active, .button:active { transform: scale(.97); }
   .table-chips { grid-template-columns: minmax(0, 1fr); }
 }
 @media (pointer: coarse) { .availability-toggle { min-height: 36px; } }
+
+/* ---------- booking button builder ---------- */
+.recommended { margin-left: 8px; padding: 3px 8px; border-radius: 99px; background: var(--blue-light); color: var(--blue); font: 700 11px var(--font-body); letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+.button-builder { display: grid; gap: 16px; margin-top: 18px; }
+.color-field { display: flex; gap: 8px; }
+.color-field input[type='color'] { width: 52px; flex-shrink: 0; padding: 4px; cursor: pointer; }
+.color-field input:not([type='color']) { font-family: ui-monospace, Consolas, monospace; text-transform: lowercase; }
+.button-preview { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; border: 1px dashed #cfd5e1; border-radius: var(--radius-m); background: var(--surface); }
+.button-preview .hint { margin: 0; }
+.embed h1 { padding-right: 44px; } /* room for the pop-up's close button */
+
+/* ---------- task-first restaurant navigation ---------- */
+.skip-link { position: fixed; top: 10px; left: 16px; transform: translateY(-160%); z-index: 100; padding: 12px 18px; border-radius: 6px; background: var(--white); color: var(--blue); }
+.skip-link:focus { transform: none; }
+.mobile-navigation, .mobile-restaurant-name { display: none; }
+.restaurant-workspace > aside { overflow-y: auto; }
+.restaurant-workspace aside .desktop-navigation { gap: 5px; }
+.restaurant-workspace aside .desktop-navigation a { display: flex; align-items: center; gap: 12px; min-height: 46px; }
+.desktop-navigation svg { flex-shrink: 0; }
+.desktop-navigation strong { display: block; font-size: 14px; font-weight: 650; }
+.desktop-navigation small { display: block; font-size: 11.5px; color: var(--black-muted); margin-top: 3px; font-weight: 400; }
+.desktop-navigation .selected small { color: #e2e8ff; }
+.navigation-group { color: var(--black-muted); font-size: 12px; padding: 24px 12px 5px; }
+.restaurant-workspace .page-header .subtle { margin-top: 9px; font-size: 14px; }
+.service-views { display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+.service-views a { display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px; color: var(--muted); border-bottom: 3px solid transparent; text-decoration: none; font-weight: 650; }
+.service-views a[aria-current='page'] { color: var(--blue); border-bottom-color: var(--blue); }
+.service-views a span { display: inline-grid; place-items: center; padding: 1px 7px; min-width: 25px; font-size: 12px; border-radius: 20px; background: var(--white); color: var(--muted); }
+.service-views a[aria-current='page'] span { background: var(--blue-light); color: var(--blue); }
+.reservation-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 20px 0; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.reservation-filters label:first-of-type { flex: 1 1 250px; }
+.reservation-filters label { min-width: 0; }
+.reservation-filters > a { align-self: center; font-size: 13px; padding: 10px 0; }
+.service-toolbar > input[type='hidden'], .reservation-filters > input[type='hidden'] { display: none; }
+.legend { flex-wrap: wrap; }
+.restaurant-workspace .guest-table td:nth-child(2) { overflow-wrap: anywhere; }
+.restaurant-workspace .guest-table .assign select { max-width: 210px; }
+.restaurant-workspace .dining-table { min-width: 0; }
+.restaurant-workspace .dining-table strong { overflow-wrap: anywhere; }
+.restaurant-workspace .stats em { font-size: 13px; }
+
+@media (max-width: 860px) {
+  .restaurant-workspace { display: block; padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  .restaurant-workspace > aside { display: flex; flex-direction: row; justify-content: space-between; gap: 14px; padding: 14px 18px; overflow: visible; }
+  .restaurant-workspace > aside .desktop-navigation, .restaurant-workspace > aside .sidebar-bottom { display: none; }
+  .mobile-restaurant-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d3d8e5; font-size: 13px; }
+  .restaurant-workspace > .mobile-navigation { display: grid; position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px)); background: var(--white); border-top: 1px solid var(--line); box-shadow: 0 -4px 20px rgba(32,33,39,.06); }
+  .mobile-navigation > a, .mobile-more > summary { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; padding: 6px 3px; border-radius: 8px; font-size: 11px; color: #565e6d; text-decoration: none; cursor: pointer; }
+  .mobile-navigation strong { font-size: inherit; font-weight: 600; }
+  .mobile-navigation .selected { color: var(--blue); background: var(--blue-light); }
+  .mobile-more { position: relative; }
+  .mobile-more > summary { list-style: none; }
+  .mobile-more > summary::-webkit-details-marker { display: none; }
+  .mobile-more[open] > summary { color: var(--blue); background: var(--blue-light); }
+  .mobile-more-panel { position: absolute; bottom: calc(100% + 16px); right: 0; width: min(310px, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); box-shadow: 0 8px 32px rgba(32,33,39,.16); display: grid; gap: 4px; }
+  .mobile-more-panel > strong { margin: 0 10px 8px; font-size: 15px; }
+  .mobile-more-panel a { display: flex; align-items: center; min-height: 48px; padding: 10px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+  .mobile-more-panel a[aria-current] { background: var(--blue-light); color: var(--blue); }
+  .mobile-more-panel form { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 14px; }
+  .mobile-more-panel button { width: 100%; }
+  .restaurant-workspace .dashboard { padding-bottom: 30px; }
+  .restaurant-workspace .brand-product { display: none; }
+  #workspace-content { scroll-margin-top: 76px; }
+}
+
+@media (max-width: 560px) {
+  .restaurant-workspace .page-header { align-items: stretch; }
+  .restaurant-workspace .page-header > div { width: 100%; }
+  .restaurant-workspace .page-header > .button { width: 100%; }
+  .restaurant-workspace .page-header h1 { font-size: 27px; }
+  .service-views a { flex: 1; justify-content: center; padding: 12px; }
+  .dashboard > .service-toolbar { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
+  .service-toolbar .previous-day { grid-column: 1; grid-row: 1; align-self: end; }
+  .dashboard > .service-toolbar > label:first-of-type { grid-column: 2; grid-row: 1; }
+  .service-toolbar .next-day { grid-column: 3; grid-row: 1; align-self: end; }
+  .service-toolbar.reservations .apply-service { grid-column: 1 / -1; }
+  .dashboard > .service-toolbar.tables > label:nth-of-type(2) { grid-column: 1 / 3; }
+  .service-toolbar.tables .apply-service { grid-column: 3; align-self: end; padding: 10px 4px; font-size: 12px; overflow-wrap: anywhere; }
+  .reservation-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .reservation-filters label:first-of-type { grid-column: 1 / -1; }
+  .reservation-filters > a { grid-column: 1 / -1; }
+  .restaurant-workspace .guest-table tr { grid-template-columns: 54px minmax(0, 1fr); padding: 20px 0; }
+  .restaurant-workspace .guest-table td:nth-child(1) { grid-row: 1; }
+  .restaurant-workspace .guest-table td:nth-child(2) { grid-row: 1; }
+  .restaurant-workspace .guest-table td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .restaurant-workspace .guest-table td:nth-child(5) { grid-column: 2; grid-row: 2; justify-self: end; }
+  .restaurant-workspace .guest-table .assign select { max-width: none; }
+  .restaurant-workspace .guest-table .row-actions { gap: 10px; }
+  .restaurant-workspace .guest-table .row-actions button { min-height: 44px; }
+  input, select, textarea { font-size: 16px; }
+  .restaurant-workspace .floor { grid-template-columns: minmax(0, 1fr); }
+  .restaurant-workspace .dining-table { padding: 16px; }
+  .restaurant-workspace .legend { gap: 8px 14px; }
+  .block-form summary { min-height: 44px; display: flex; align-items: center; }
+  .restaurant-workspace .stats strong { line-height: 1.4; }
+  .restaurant-workspace .stats em { display: block; }
+  /* Keep the guest list close to the top during service. */
+  .view-reservations .stats > div:nth-child(n + 3), .view-tables .stats > div:nth-child(2), .view-tables .stats > div:nth-child(4) { display: none; }
+  .restaurant-workspace :is(input, select, button, summary) { scroll-margin-bottom: 110px; }
+}
+
+@media (pointer: coarse) {
+  .restaurant-workspace button, .restaurant-workspace .button, .restaurant-workspace .assign select { min-height: 44px; }
+}
+
+/* ---------- Restaurant-branded booking page, embed and pop-up ---------- */
+/* .themed gets its colours, corners and fonts from lib/brand.ts brandVars(). */
+.themed { font-family: var(--font-body); color: var(--ink); }
+.booking.themed { background: var(--surface); }
+.themed .booking-card { border-radius: var(--radius-m); box-shadow: 0 12px 40px rgba(0, 0, 0, .07); }
+.themed :is(button, .button):not(.secondary):not(.text-button) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); border-radius: var(--radius-button); }
+.themed :is(button, .button).secondary { border-radius: var(--radius-button); }
+.themed :is(input, select, textarea) { border-color: var(--field); background: var(--white); color: var(--ink); }
+.themed :is(input, select, textarea):focus { border-color: var(--blue); }
+.themed .notice { color: var(--ink); }
+.themed .steps .current span, .themed .steps .done span { background: var(--accent); color: var(--on-accent); }
+.themed .time-pill { color: var(--blue); border-color: var(--accent); }
+.themed .time-pill:active { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) {
+  .themed :is(button, .button):not(.secondary):not(.text-button):hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+  .themed .time-pill:hover { background: var(--accent); color: var(--on-accent); }
+}
+.button-builder > .hint, .button-builder > .fine { margin: 0; }
+.button-preview.bg-warm { background: #f4efe6; border-color: #d8cbb6; }
+.button-preview.bg-dark { background: #0d0e11; border-color: #3a3d46; }
+.button-preview.bg-dark .hint { color: #a3a8b4; }
+.builder-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.builder-actions .hint { margin: 0; color: var(--amber); }

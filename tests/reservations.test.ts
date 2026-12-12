@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { connect, hash, verify, UserError } from '../lib/db.ts';
 import { book, checkAvailability, daySlots, assignTable, setStatus, getRestaurant, getHours, bookable } from '../lib/booking.ts';
-import { createRestaurant, saveSetup, choosePlan, setSubscriptionStatus, advanceOnboarding, addTable, removeTable, setTableOnline, blockTable, unblockTable, blocksOn } from '../lib/restaurants.ts';
+import { createRestaurant, saveSetup, choosePlan, setSubscriptionStatus, advanceOnboarding, addTable, removeTable, setTableOnline, blockTable, unblockTable, blocksOn, saveBrand } from '../lib/restaurants.ts';
+import { brandOf, brandVars, contrast, onColor, readableOn, widgetConfig, BRAND_DEFAULTS } from '../lib/brand.ts';
 
 const NOW = new Date(2099, 0, 1, 10, 0); // Thursday 1 Jan 2099, 10:00 local
 const DATE = '2099-01-02';
@@ -229,5 +230,33 @@ test('tables can be taken out of online booking or blocked for a period', () => 
   const other = restaurant(db, 'x@example.com', [2]);
   assert.throws(() => setTableOnline(db, other, t1, false, 'x'), /não encontrada/);
   assert.throws(() => unblockTable(db, other, blocksOn(db, id, '2099-01-03')[0].id, 'x'), /não encontrado/);
+  db.close();
+});
+
+test('restaurants brand their booking button and page, and text stays readable', () => {
+  const db = connect(':memory:');
+  const id = restaurant(db, 'brand@example.com', [2]);
+  assert.deepEqual(brandOf(getRestaurant(db, 'id', id)!), BRAND_DEFAULTS);
+
+  saveBrand(db, id, { color: '#F5D90A', label: '  Reserve já  ', font: 'classic', corners: 'pill', background: 'dark' }, 'owner');
+  const brand = brandOf(getRestaurant(db, 'id', id)!);
+  assert.deepEqual(brand, { color: '#f5d90a', label: 'Reserve já', font: 'classic', corners: 'pill', background: 'dark' });
+  const vars = brandVars(brand);
+  assert.equal(vars['--on-accent'], '#111111'); // dark text on a yellow button
+  assert.equal(vars.colorScheme, 'dark');
+  assert.match(widgetConfig(brand).css, /border-radius:999px/);
+  assert.match(widgetConfig(brand).css, /Georgia/);
+
+  // invalid input is refused and nothing changes
+  assert.throws(() => saveBrand(db, id, { ...brand, color: 'red' }, 'owner'), UserError);
+  assert.throws(() => saveBrand(db, id, { ...brand, label: ' ' }, 'owner'), /texto do botão/);
+  assert.throws(() => saveBrand(db, id, { ...brand, background: 'neon' }, 'owner'), /fundo/);
+  assert.equal(brandOf(getRestaurant(db, 'id', id)!).color, '#f5d90a');
+
+  // any colour, on any background, gives readable text and buttons
+  for (const color of ['#ffffff', '#000000', '#f5d90a', '#3358ff', '#7fffd4', '#8b0000']) {
+    assert.ok(contrast(color, onColor(color)) >= 4.5, color);
+    for (const bg of ['#ffffff', '#fffdf8', '#17181c']) assert.ok(contrast(readableOn(color, bg), bg) >= 4.5, `${color} on ${bg}`);
+  }
   db.close();
 });

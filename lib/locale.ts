@@ -16,7 +16,7 @@ export const activityGroups: Record<string, string> = {
 };
 const events: Record<string, string> = {
   'restaurant.signed_up': 'Restaurante registado', 'restaurant.profile_updated': 'Perfil actualizado',
-  'restaurant.setup_updated': 'Configuração actualizada', 'restaurant.suspended': 'Restaurante suspenso',
+  'restaurant.setup_updated': 'Configuração actualizada', 'restaurant.brand_updated': 'Botão e página de reservas personalizados', 'restaurant.suspended': 'Restaurante suspenso',
   'restaurant.reactivated': 'Restaurante reactivado', 'subscription.plan_chosen': 'Plano escolhido',
   'subscription.plan_changed': 'Plano alterado', 'subscription.active': 'Subscrição activa',
   'subscription.inactive': 'Subscrição inactiva', 'subscription.past_due': 'Subscrição em atraso',

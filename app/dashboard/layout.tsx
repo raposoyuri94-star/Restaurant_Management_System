@@ -6,7 +6,7 @@ import { getSubscription } from '../../lib/booking';
 import { planById } from '../../lib/plans';
 import { logout } from '../actions';
 import { Brand, Credit } from '../ui/Brand';
-import { NavLink } from '../ui/client';
+import { WorkspaceNavigation } from '../ui/WorkspaceNavigation';
 import { subscriptionLabel } from '../../lib/locale';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -15,26 +15,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const sub = getSubscription(database(), r.id);
   const plan = planById(sub?.plan);
   return (
-    <div className="workspace">
+    <div className="workspace restaurant-workspace">
+      <a className="skip-link" href="#workspace-content">Ir para o conteúdo</a>
       <aside>
         <Brand href="/dashboard" />
+        <span className="mobile-restaurant-name">{r.name}</span>
         <div className="restaurant">
           <span className="avatar">{r.name.slice(0, 1).toUpperCase()}</span>
           <div><strong>{r.name}</strong><small>{plan ? `Plano ${plan.name}` : 'Sem plano'}</small></div>
         </div>
-        <nav aria-label="Painel">
-          <NavLink href="/dashboard" exact>Serviço</NavLink>
-          <NavLink href="/dashboard/website">Formulário de reservas para o site</NavLink>
-          <NavLink href="/dashboard/settings">Definições do restaurante</NavLink>
-          <NavLink href="/dashboard/subscription">Subscrição</NavLink>
-          <Link href={`/book/${r.slug}`} target="_blank">Página pública de reservas ↗</Link>
-        </nav>
+        <WorkspaceNavigation bookingUrl={`/book/${r.slug}`} />
         <div className="sidebar-bottom">
           <form action={logout}><button className="secondary small">Sair</button></form>
           <Credit />
         </div>
       </aside>
-      <div className="workspace-main">
+      <div className="workspace-main" id="workspace-content" tabIndex={-1}>
         {r.status === 'suspended' && <p className="banner error" role="alert">A sua conta está suspensa e as reservas online estão pausadas. Contacte a Nexzo agency para a reactivar.</p>}
         {r.status === 'active' && sub?.status !== 'active' && (
           <p className="banner warning" role="alert">
@@ -43,6 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         )}
         {children}
       </div>
+      <WorkspaceNavigation mobile bookingUrl={`/book/${r.slug}`} logoutForm={<form action={logout}><button className="secondary">Sair da conta</button></form>} />
     </div>
   );
 }

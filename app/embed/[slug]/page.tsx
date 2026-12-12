@@ -2,9 +2,13 @@ import { notFound } from 'next/navigation';
 import { database } from '../../../lib/db';
 import { getRestaurant } from '../../../lib/booking';
 import { BookingFlow } from '../../ui/BookingFlow';
+import { brandOf, brandVars, cardBackground } from '../../../lib/brand';
 
 export const dynamic = 'force-dynamic';
-export const viewport = { themeColor: '#ffffff' };
+export async function generateViewport({ params }: { params: Promise<{ slug: string }> }) {
+  const r = getRestaurant(database(), 'slug', (await params).slug);
+  return { themeColor: r ? cardBackground(brandOf(r)) : '#ffffff' };
+}
 export const metadata = { title: 'Reservar uma mesa', robots: { index: false } };
 
 /** Compact booking form for restaurants to place on their own website in an <iframe>. */
@@ -14,7 +18,7 @@ export default async function Embed({ params, searchParams }: { params: Promise<
   const r = getRestaurant(database(), 'slug', slug);
   if (!r) notFound();
   return (
-    <main className="embed">
+    <main className="embed themed" style={brandVars(brandOf(r)) as React.CSSProperties}>
       <h1>Reserve uma mesa no restaurante {r.name}</h1>
       <BookingFlow restaurant={r} query={query} surface="embed" />
       <p className="credit small">
