@@ -4,6 +4,7 @@ import { getRestaurant } from '../../../lib/booking';
 import { BookingFlow } from '../../ui/BookingFlow';
 
 export const dynamic = 'force-dynamic';
+export const viewport = { themeColor: '#ffffff' };
 export const metadata = { title: 'Book a table', robots: { index: false } };
 
 /** Compact booking form for restaurants to place on their own website in an <iframe>. */

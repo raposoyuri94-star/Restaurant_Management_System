@@ -5,6 +5,7 @@ import { BookingFlow } from '../../ui/BookingFlow';
 import { Credit } from '../../ui/Brand';
 
 export const dynamic = 'force-dynamic';
+export const viewport = { themeColor: '#f6f7fb' };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const r = getRestaurant(database(), 'slug', (await params).slug);
