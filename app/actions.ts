@@ -27,7 +27,7 @@ async function attempt(back: string, work: () => void | string, savedKey = '1'):
     const next = work();
     target = typeof next === 'string' ? next : withParams(back, { saved: savedKey });
   } catch (e) {
-    target = withParams(back, { error: message(e, 'Something went wrong. Please try again.') });
+    target = withParams(back, { error: message(e, 'Ocorreu um erro. Tente novamente.') });
   }
   redirect(target);
 }
@@ -39,7 +39,7 @@ export async function signup(form: FormData) {
   try {
     const id = createRestaurant(database(), { name: field(form, 'name'), email, password: field(form, 'password') });
     await startSession('owner', id);
-  } catch (e) { error = message(e, 'Unable to create account.'); }
+  } catch (e) { error = message(e, 'Não foi possível criar a conta.'); }
   redirect(error ? '/?mode=signup&error=' + encodeURIComponent(error) : '/onboarding');
 }
 
@@ -49,9 +49,9 @@ export async function login(form: FormData) {
   try {
     validateCredentials(email, password);
     const r = database().prepare('SELECT id,password FROM restaurants WHERE email=?').get(email) as Pick<Restaurant, 'id' | 'password'> | undefined;
-    if (!r || !verify(password, r.password)) error = 'Email or password is incorrect.';
+    if (!r || !verify(password, r.password)) error = 'O email ou a palavra-passe está incorrecto.';
     else await startSession('owner', r.id);
-  } catch (e) { error = message(e, 'Unable to sign in.'); }
+  } catch (e) { error = message(e, 'Não foi possível entrar.'); }
   redirect(error ? '/?error=' + encodeURIComponent(error) : '/dashboard');
 }
 
@@ -150,7 +150,7 @@ export async function reserveAction(form: FormData) {
     const { code } = book(database(), restaurant.id, { ...request, name: field(form, 'name'), email: field(form, 'email'), phone: field(form, 'phone'), notes: field(form, 'notes') });
     target = `${base}?ref=${code}`;
   } catch (e) {
-    const params = new URLSearchParams({ date: request.date, time: request.time, guests: String(request.guests), error: message(e, 'We couldn’t complete your booking. Please try again.') });
+    const params = new URLSearchParams({ date: request.date, time: request.time, guests: String(request.guests), error: message(e, 'Não foi possível concluir a reserva. Tente novamente.') });
     target = `${base}?${params}`;
   }
   redirect(target);

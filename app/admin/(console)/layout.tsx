@@ -10,15 +10,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="workspace admin">
       <aside>
-        <Brand product="Platform admin" href="/admin" />
-        <nav aria-label="Platform admin">
-          <NavLink href="/admin" exact>Restaurants</NavLink>
-          <NavLink href="/admin/subscriptions">Subscriptions</NavLink>
-          <NavLink href="/admin/activity">Platform activity</NavLink>
+        <Brand product="Administração da plataforma" href="/admin" />
+        <nav aria-label="Administração da plataforma">
+          <NavLink href="/admin" exact>Restaurantes</NavLink>
+          <NavLink href="/admin/subscriptions">Subscrições</NavLink>
+          <NavLink href="/admin/activity">Actividade da plataforma</NavLink>
         </nav>
         <div className="sidebar-bottom">
           <small className="subtle">{admin.email}</small>
-          <form action={adminLogout}><button className="secondary small">Sign out</button></form>
+          <form action={adminLogout}><button className="secondary small">Sair</button></form>
         </div>
       </aside>
       <div className="workspace-main">{children}</div>

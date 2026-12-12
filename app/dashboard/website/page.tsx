@@ -3,7 +3,7 @@ import { requireRestaurant } from '../../../lib/auth';
 import { CopyButton } from '../../ui/client';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Website booking form' };
+export const metadata = { title: 'Formulário de reservas para o site' };
 
 async function origin() {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
@@ -18,37 +18,37 @@ export default async function Website() {
   const base = await origin();
   const pageUrl = `${base}/book/${r.slug}`;
   const embedUrl = `${base}/embed/${r.slug}`;
-  const snippet = `<iframe src="${embedUrl}" title="Book a table at ${r.name.replace(/"/g, '&quot;')}" style="width:100%;max-width:560px;height:720px;border:0;border-radius:12px" loading="lazy"></iframe>`;
+  const snippet = `<iframe src="${embedUrl}" title="Reserve uma mesa no restaurante ${r.name.replace(/"/g, '&quot;')}" style="width:100%;max-width:560px;height:720px;border:0;border-radius:12px" loading="lazy"></iframe>`;
 
   return (
     <main className="dashboard">
       <header className="page-header">
-        <div><p className="eyebrow">Take bookings everywhere</p><h1>Website booking form</h1></div>
+        <div><p className="eyebrow">Receba reservas em qualquer lugar</p><h1>Formulário de reservas para o site</h1></div>
       </header>
 
       <div className="split">
         <section className="panel">
-          <h2>1. Add the form to your website</h2>
-          <p className="subtle">Paste this code where the form should appear, for example on your Reservations or Contact page. It works with WordPress, Wix, Squarespace and hand-built sites.</p>
+          <h2>1. Adicione o formulário ao seu site</h2>
+          <p className="subtle">Cole este código onde pretende mostrar o formulário, por exemplo na página de reservas ou de contactos. Funciona em WordPress, Wix, Squarespace e sites próprios.</p>
           <div className="code-block">
             <pre><code>{snippet}</code></pre>
-            <CopyButton text={snippet} label="Copy code" />
+            <CopyButton text={snippet} label="Copiar código" />
           </div>
-          {r.website && <p className="fine">Your website: <a href={r.website} target="_blank" rel="noreferrer">{r.website}</a></p>}
+          {r.website && <p className="fine">O seu site: <a href={r.website} target="_blank" rel="noreferrer">{r.website}</a></p>}
 
-          <h2 className="spaced">2. Or share your booking link</h2>
-          <p className="subtle">Use it on Instagram, Google Business Profile, WhatsApp or a QR code on your menu.</p>
+          <h2 className="spaced">2. Ou partilhe o link de reservas</h2>
+          <p className="subtle">Use-o no Instagram, no Perfil de Empresa do Google, no WhatsApp ou num código QR no menu.</p>
           <div className="code-block inline">
             <code>{pageUrl}</code>
-            <CopyButton text={pageUrl} label="Copy link" />
+            <CopyButton text={pageUrl} label="Copiar link" />
           </div>
-          <p className="fine">New bookings appear on your Service page straight away.</p>
+          <p className="fine">As novas reservas aparecem imediatamente na página de serviço.</p>
         </section>
 
         <section className="panel preview">
-          <h2>Preview</h2>
-          <p className="subtle">This is what guests see on your website.</p>
-          <iframe src={`/embed/${r.slug}`} title={`Booking form preview for ${r.name}`} />
+          <h2>Pré-visualização</h2>
+          <p className="subtle">É isto que os clientes vêem no seu site.</p>
+          <iframe src={`/embed/${r.slug}`} title={`Pré-visualização do formulário de reservas de ${r.name}`} />
         </section>
       </div>
     </main>

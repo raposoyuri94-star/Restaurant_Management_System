@@ -7,9 +7,9 @@ import { ProfileForm, TablesEditor, HoursRulesForm } from '../../ui/setup';
 import { Notices } from '../../ui/Brand';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Restaurant settings' };
+export const metadata = { title: 'Definições do restaurante' };
 
-const SAVED: Record<string, string> = { profile: 'Profile saved.', setup: 'Hours and booking rules saved.', table: 'Tables updated.' };
+const SAVED: Record<string, string> = { profile: 'Perfil guardado.', setup: 'Horários e regras de reserva guardados.', table: 'Mesas actualizadas.' };
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
@@ -19,20 +19,20 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   return (
     <main className="dashboard narrow">
       <header className="page-header">
-        <div><p className="eyebrow">{r.name}</p><h1>Restaurant settings</h1></div>
+        <div><p className="eyebrow">{r.name}</p><h1>Definições do restaurante</h1></div>
       </header>
-      <Notices query={query} saved={SAVED[query.saved ?? ''] ?? 'Changes saved.'} />
+      <Notices query={query} saved={SAVED[query.saved ?? ''] ?? 'Alterações guardadas.'} />
       <section className="panel">
-        <h2>Profile</h2>
-        <ProfileForm restaurant={r} back={back} submit="Save profile" />
+        <h2>Perfil</h2>
+        <ProfileForm restaurant={r} back={back} submit="Guardar perfil" />
       </section>
       <section className="panel">
         <TablesEditor tables={activeTables(db, r.id)} back={back} limit={planById(getSubscription(db, r.id)?.plan)?.tables} />
       </section>
       <section className="panel">
-        <h2>Hours and booking rules</h2>
-        <p className="subtle">Changes apply to new bookings. Existing bookings keep their time and length.</p>
-        <HoursRulesForm restaurant={r} hours={getHours(db, r.id)} back={back} submit="Save hours and rules" />
+        <h2>Horários e regras de reserva</h2>
+        <p className="subtle">As alterações aplicam-se às novas reservas. As reservas existentes mantêm o horário e a duração.</p>
+        <HoursRulesForm restaurant={r} hours={getHours(db, r.id)} back={back} submit="Guardar horários e regras" />
       </section>
     </main>
   );

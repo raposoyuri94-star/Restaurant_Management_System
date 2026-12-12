@@ -4,11 +4,12 @@ import { database, type Reservation } from '../../lib/db';
 import { getHours, allTimes, today, validDate, validTime, toMinutes, formatDate, addDays } from '../../lib/booking';
 import { activeTables } from '../../lib/restaurants';
 import { updateReservationAction, assignTableAction } from '../actions';
+import { notificationLabel } from '../../lib/locale';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Service' };
+export const metadata = { title: 'Serviço' };
 
-const LABEL: Record<string, string> = { confirmed: 'Confirmed', seated: 'Seated', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show' };
+const LABEL: Record<string, string> = { confirmed: 'Confirmada', seated: 'Sentados', completed: 'Concluída', cancelled: 'Cancelada', no_show: 'Falta' };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
@@ -34,34 +35,34 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <main className="dashboard">
       <header className="page-header">
         <div>
-          <p className="eyebrow">{date === today() ? 'Today' : formatDate(date)}</p>
-          <h1>Service overview</h1>
+          <p className="eyebrow">{date === today() ? 'Hoje' : formatDate(date)}</p>
+          <h1>Resumo do serviço</h1>
         </div>
-        <Link className="button" href={`/book/${r.slug}`} target="_blank">New reservation</Link>
+        <Link className="button" href={`/book/${r.slug}`} target="_blank">Nova reserva</Link>
       </header>
-      {query.welcome && <p className="notice success" role="status">Your subscription is active and your booking page is live. Next: <Link href="/dashboard/website">add the booking form to your website</Link>.</p>}
+      {query.welcome && <p className="notice success" role="status">A sua subscrição está activa e a página de reservas está disponível. Próximo passo: <Link href="/dashboard/website">adicione o formulário de reservas ao seu site</Link>.</p>}
       {query.error && <p className="notice error" role="alert">{query.error}</p>}
 
       <form className="toolbar">
-        <Link className="button secondary small" href={`/dashboard?date=${addDays(date, -1)}&time=${time}`} aria-label="Previous day">←</Link>
-        <label>Service date<input type="date" name="date" defaultValue={date} required /></label>
-        <Link className="button secondary small" href={`/dashboard?date=${addDays(date, 1)}&time=${time}`} aria-label="Next day">→</Link>
-        <label>Floor at<select name="time" defaultValue={time}>{(times.includes(time) ? times : [time, ...times]).map(t => <option key={t}>{t}</option>)}</select></label>
-        <button className="secondary">Show</button>
-        {date !== today() && <Link href="/dashboard" className="text-link">Back to today</Link>}
+        <Link className="button secondary small" href={`/dashboard?date=${addDays(date, -1)}&time=${time}`} aria-label="Dia anterior">←</Link>
+        <label>Data do serviço<input type="date" name="date" defaultValue={date} required /></label>
+        <Link className="button secondary small" href={`/dashboard?date=${addDays(date, 1)}&time=${time}`} aria-label="Dia seguinte">→</Link>
+        <label>Sala às<select name="time" defaultValue={time}>{(times.includes(time) ? times : [time, ...times]).map(t => <option key={t}>{t}</option>)}</select></label>
+        <button className="secondary">Mostrar</button>
+        {date !== today() && <Link href="/dashboard" className="text-link">Voltar a hoje</Link>}
       </form>
 
       <section className="stats">
-        <div><span>Bookings</span><strong>{active.length}</strong><small>Confirmed & seated</small></div>
-        <div><span>Expected guests</span><strong>{active.reduce((n, x) => n + x.guests, 0)}</strong><small>For this day</small></div>
-        <div><span>Free tables</span><strong>{tables.length - holding.size}<em> / {tables.length}</em></strong><small>At {time}</small></div>
-        <div><span>Outcomes</span><strong>{counts.completed}<em> done</em></strong><small>{counts.no_show} no-show · {counts.cancelled} cancelled</small></div>
+        <div><span>Reservas</span><strong>{active.length}</strong><small>Confirmados e sentados</small></div>
+        <div><span>Clientes esperados</span><strong>{active.reduce((n, x) => n + x.guests, 0)}</strong><small>Para este dia</small></div>
+        <div><span>Mesas livres</span><strong>{tables.length - holding.size}<em> / {tables.length}</em></strong><small>Às {time}</small></div>
+        <div><span>Resultados</span><strong>{counts.completed}<em> concluídas</em></strong><small>{counts.no_show} faltas · {counts.cancelled} canceladas</small></div>
       </section>
 
       <section className="panel">
         <div className="section-heading">
-          <div><h2>Floor</h2><p>Who holds each table at {time}</p></div>
-          <div className="legend"><span className="free">Free</span><span className="booked">Booked</span><span className="seated">Seated</span></div>
+          <div><h2>Sala</h2><p>Ocupação das mesas às {time}</p></div>
+          <div className="legend"><span className="free">Livre</span><span className="booked">Reservada</span><span className="seated">Sentados</span></div>
         </div>
         <div className="floor">
           {tables.map(t => {
@@ -69,8 +70,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             return (
               <div key={t.id} className={`dining-table ${res ? res.status : 'free'}`}>
                 <strong>{t.name}</strong>
-                <span>{t.capacity} seats</span>
-                <small>{res ? `${res.name.split(' ')[0]} · ${res.guests} · ${res.time}` : 'Free'}</small>
+                <span>{t.capacity} lugares</span>
+                <small>{res ? `${res.name.split(' ')[0]} · ${res.guests} · ${res.time}` : 'Livre'}</small>
               </div>
             );
           })}
@@ -79,18 +80,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <section className="panel" id="reservations">
         <div className="section-heading">
-          <div><h2>Guest list</h2><p>{reservations.length} {reservations.length === 1 ? 'booking' : 'bookings'} on {formatDate(date)}</p></div>
+          <div><h2>Lista de clientes</h2><p>{reservations.length} {reservations.length === 1 ? 'reserva' : 'reservas'} em {formatDate(date)}</p></div>
         </div>
         {reservations.length === 0 ? (
           <div className="empty">
-            <h3>No bookings for this day yet.</h3>
-            <p>Share your booking page or add the booking form to your website.</p>
-            <Link href="/dashboard/website">Get the booking form</Link>
+            <h3>Ainda não há reservas para este dia.</h3>
+            <p>Partilhe a página de reservas ou adicione o formulário ao seu site.</p>
+            <Link href="/dashboard/website">Obter formulário de reservas</Link>
           </div>
         ) : (
           <div className="table-scroll">
             <table className="guest-table">
-              <thead><tr><th>Time</th><th>Guest</th><th>Party</th><th>Table</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Hora</th><th>Cliente</th><th>Pessoas</th><th>Mesa</th><th>Estado</th><th><span className="sr-only">Acções</span></th></tr></thead>
               <tbody>
                 {reservations.map(x => {
                   const live = x.status === 'confirmed' || x.status === 'seated';
@@ -101,18 +102,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         {x.name}
                         <small>{x.email}{x.phone && ` · ${x.phone}`}</small>
                         {x.notes && <small className="note">“{x.notes}”</small>}
-                        {x.confirmation && <small className="confirmation">Confirmation email {x.confirmation}</small>}
+                        {x.confirmation && <small className="confirmation">Email de confirmação: {notificationLabel(x.confirmation)}</small>}
                       </td>
-                      <td>{x.guests} {x.guests === 1 ? 'guest' : 'guests'}</td>
+                      <td>{x.guests} {x.guests === 1 ? 'pessoa' : 'pessoas'}</td>
                       <td>
                         {live ? (
                           <form action={assignTableAction} className="assign">
                             <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={back} />
-                            <label className="sr-only" htmlFor={`table-${x.id}`}>Table for {x.name}</label>
+                            <label className="sr-only" htmlFor={`table-${x.id}`}>Mesa para {x.name}</label>
                             <select id={`table-${x.id}`} name="table" defaultValue={x.table_id}>
                               {tables.filter(t => t.capacity >= x.guests || t.id === x.table_id).map(t => <option key={t.id} value={t.id}>{t.name} ({t.capacity})</option>)}
                             </select>
-                            <button className="text-button">Move</button>
+                            <button className="text-button">Mover</button>
                           </form>
                         ) : x.table_name}
                       </td>
@@ -121,11 +122,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         <form action={updateReservationAction} className="row-actions">
                           <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={back} />
                           {x.status === 'confirmed' && <>
-                            <button name="status" value="seated" className="small">Seat</button>
-                            <button name="status" value="no_show" className="text-button">No-show</button>
-                            <button name="status" value="cancelled" className="text-button danger">Cancel</button>
+                            <button name="status" value="seated" className="small">Sentar</button>
+                            <button name="status" value="no_show" className="text-button">Falta</button>
+                            <button name="status" value="cancelled" className="text-button danger">Cancelar</button>
                           </>}
-                          {x.status === 'seated' && <button name="status" value="completed" className="small secondary">Complete visit</button>}
+                          {x.status === 'seated' && <button name="status" value="completed" className="small secondary">Concluir visita</button>}
                         </form>
                       )}</td>
                     </tr>

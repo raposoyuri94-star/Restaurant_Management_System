@@ -31,11 +31,11 @@ test('bookings respect tenants, capacity, overlap and freed tables', () => {
   const two = restaurant(db, 'two@example.com', [4]);
   const first = book(db, one, guest, NOW);
   assert.match(first.code, /^[A-Z2-9]{10}$/);
-  assert.throws(() => book(db, one, { ...guest, time: '19:00' }, NOW), /No table/); // overlaps 18:00–19:30
-  assert.throws(() => book(db, one, { ...guest, time: '17:00' }, NOW), /No table/); // 17:00–18:30 overlaps
+  assert.throws(() => book(db, one, { ...guest, time: '19:00' }, NOW), /Não há mesa/); // overlaps 18:00–19:30
+  assert.throws(() => book(db, one, { ...guest, time: '17:00' }, NOW), /Não há mesa/); // 17:00–18:30 overlaps
   assert.doesNotThrow(() => book(db, two, guest, NOW)); // other restaurant unaffected
   assert.doesNotThrow(() => book(db, one, { ...guest, time: '19:30' }, NOW)); // back-to-back is fine
-  assert.throws(() => book(db, one, { ...guest, guests: 3, time: '20:30' }, NOW), /No table/); // too big for a 2-top
+  assert.throws(() => book(db, one, { ...guest, guests: 3, time: '20:30' }, NOW), /Não há mesa/); // too big for a 2-top
   assert.ok(setStatus(db, one, first.id, 'cancelled', 'staff'));
   assert.doesNotThrow(() => book(db, one, guest, NOW)); // cancelled booking released the table
   db.close();
@@ -47,9 +47,9 @@ test('invalid requests are rejected with user-facing errors', () => {
   for (const bad of [{ date: '2099-02-30' }, { guests: -1 }, { guests: 9 }, { time: '4pm' }, { email: 'nope' }, { name: ' ' }]) {
     assert.throws(() => book(db, id, { ...guest, ...bad }, NOW), UserError);
   }
-  assert.throws(() => book(db, id, { ...guest, date: '2098-12-31' }, NOW), /passed/);
-  assert.throws(() => book(db, id, { ...guest, time: '21:00' }, NOW), /isn’t available/); // 21:00 + 90 min > 22:00 close
-  assert.throws(() => book(db, id, { ...guest, date: '2099-06-01' }, NOW), /days ahead/);
+  assert.throws(() => book(db, id, { ...guest, date: '2098-12-31' }, NOW), /já passou/);
+  assert.throws(() => book(db, id, { ...guest, time: '21:00' }, NOW), /não está disponível/); // 21:00 + 90 min > 22:00 close
+  assert.throws(() => book(db, id, { ...guest, date: '2099-06-01' }, NOW), /dias de antecedência/);
   db.close();
 });
 
@@ -87,7 +87,7 @@ test('closed days explain why and point to the next open day', () => {
   const r = getRestaurant(db, 'id', id)!;
   const res = checkAvailability(db, r, getHours(db, id), { date: DATE, time: '13:00', guests: 2 }, NOW);
   if (res.available) assert.fail('closed');
-  assert.match(res.reason, /closed/);
+  assert.match(res.reason, /fechado/);
   assert.deepEqual(res.alternatives.map(a => a.date), ['2099-01-05', '2099-01-05', '2099-01-05']);
   db.close();
 });
@@ -96,11 +96,11 @@ test('online booking stops when the subscription is inactive or the account is s
   const db = connect(':memory:');
   const id = restaurant(db, 'r@example.com', [2]);
   setSubscriptionStatus(db, id, 'past_due', 'admin');
-  assert.throws(() => book(db, id, guest, NOW), /isn’t taking online bookings/);
+  assert.throws(() => book(db, id, guest, NOW), /não está a aceitar reservas online/);
   setSubscriptionStatus(db, id, 'active', 'admin');
   db.prepare("UPDATE restaurants SET status='suspended' WHERE id=?").run(id);
   assert.equal(bookable(db, getRestaurant(db, 'id', id)!).ok, false);
-  assert.throws(() => book(db, id, guest, NOW), /isn’t taking online bookings/);
+  assert.throws(() => book(db, id, guest, NOW), /não está a aceitar reservas online/);
   db.close();
 });
 
@@ -110,14 +110,14 @@ test('staff assign tables within capacity and without clashes', () => {
   const [t1, t2, t6] = (db.prepare('SELECT id FROM tables WHERE restaurant_id=? ORDER BY id').all(id) as { id: number }[]).map(t => t.id);
   const a = book(db, id, guest, NOW);
   const b = book(db, id, guest, NOW);
-  assert.throws(() => assignTable(db, id, a.id, t2, 'staff'), /already booked/);
+  assert.throws(() => assignTable(db, id, a.id, t2, 'staff'), /já está reservada/);
   assignTable(db, id, b.id, t6, 'staff');
   assignTable(db, id, a.id, t2, 'staff');
   assert.equal((db.prepare('SELECT table_id FROM reservations WHERE id=?').get(a.id) as { table_id: number }).table_id, t2);
   const big = book(db, id, { ...guest, guests: 5, time: '20:00' }, NOW);
-  assert.throws(() => assignTable(db, id, big.id, t1, 'staff'), /seats 2/);
+  assert.throws(() => assignTable(db, id, big.id, t1, 'staff'), /2 lugares/);
   const other = restaurant(db, 'x@example.com', [2]);
-  assert.throws(() => assignTable(db, other, a.id, t1, 'staff'), /not found/); // tenant boundary
+  assert.throws(() => assignTable(db, other, a.id, t1, 'staff'), /não encontrada/); // tenant boundary
   db.close();
 });
 
@@ -152,14 +152,14 @@ test('confirmation is queued and activity is logged', () => {
 test('plan limits and table removal', () => {
   const db = connect(':memory:');
   const id = restaurant(db, 'r@example.com', Array(10).fill(2));
-  assert.throws(() => addTable(db, id, 'Patio', 4, 'owner'), /up to 10 tables/);
-  assert.throws(() => choosePlan(db, id, 'nope', 'owner'), /Choose a plan/);
+  assert.throws(() => addTable(db, id, 'Patio', 4, 'owner'), /até 10 mesas/);
+  assert.throws(() => choosePlan(db, id, 'nope', 'owner'), /Escolha um plano/);
   choosePlan(db, id, 'growth', 'owner');
   addTable(db, id, 'Patio', 4, 'owner');
-  assert.throws(() => choosePlan(db, id, 'starter', 'owner'), /you have 11/);
+  assert.throws(() => choosePlan(db, id, 'starter', 'owner'), /tem 11/);
   const patio = (db.prepare("SELECT id FROM tables WHERE name='Patio'").get() as { id: number }).id;
   removeTable(db, id, patio, 'owner');
-  assert.throws(() => removeTable(db, id, patio, 'owner'), /not found/);
+  assert.throws(() => removeTable(db, id, patio, 'owner'), /não encontrada/);
   db.close();
 });
 

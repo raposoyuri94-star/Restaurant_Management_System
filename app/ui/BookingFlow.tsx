@@ -20,16 +20,16 @@ export function BookingFlow({ restaurant: r, query, surface }: { restaurant: Pub
           <Steps current={3} />
           <div className="booking-done">
             <span className="check-badge" aria-hidden="true">✓</span>
-            <h2>{res.status === 'cancelled' ? 'This booking was cancelled.' : 'You’re booked.'}</h2>
-            <p>{r.name} is expecting you.</p>
+            <h2>{res.status === 'cancelled' ? 'Esta reserva foi cancelada.' : 'A sua reserva está confirmada.'}</h2>
+            <p>{r.name} espera por si.</p>
             <dl className="summary">
-              <div><dt>Date</dt><dd>{formatDate(res.date)}</dd></div>
-              <div><dt>Time</dt><dd>{res.time}</dd></div>
-              <div><dt>Party</dt><dd>{res.guests} {res.guests === 1 ? 'guest' : 'guests'}</dd></div>
-              <div><dt>Reference</dt><dd className="mono">{query.ref}</dd></div>
+              <div><dt>Data</dt><dd>{formatDate(res.date)}</dd></div>
+              <div><dt>Hora</dt><dd>{res.time}</dd></div>
+              <div><dt>Pessoas</dt><dd>{res.guests} {res.guests === 1 ? 'pessoa' : 'pessoas'}</dd></div>
+              <div><dt>Referência</dt><dd className="mono">{query.ref}</dd></div>
             </dl>
-            <p className="fine">Keep your reference. To change or cancel, contact the restaurant{r.phone ? <> on <a href={`tel:${r.phone.replace(/[^+\d]/g, '')}`}>{r.phone}</a></> : ''}.</p>
-            <Link className="button secondary" href={base}>Make another booking</Link>
+            <p className="fine">Guarde a referência. Para alterar ou cancelar, contacte o restaurante{r.phone ? <> pelo <a href={`tel:${r.phone.replace(/[^+\d]/g, '')}`}>{r.phone}</a></> : ''}.</p>
+            <Link className="button secondary" href={base}>Fazer outra reserva</Link>
           </div>
         </div>
       );
@@ -37,7 +37,7 @@ export function BookingFlow({ restaurant: r, query, surface }: { restaurant: Pub
   }
 
   const open = bookable(db, r);
-  if (!open.ok) return <div className="flow"><div className="empty"><h2>Online booking unavailable</h2><p>{open.reason}</p>{contact && <p>{contact}</p>}</div></div>;
+  if (!open.ok) return <div className="flow"><div className="empty"><h2>Reservas online indisponíveis</h2><p>{open.reason}</p>{contact && <p>{contact}</p>}</div></div>;
 
   const hours = getHours(db, r.id);
   const times = allTimes(r, hours);
@@ -46,11 +46,11 @@ export function BookingFlow({ restaurant: r, query, surface }: { restaurant: Pub
   const time = query.time && validTime(query.time) ? query.time : times.includes('19:00') ? '19:00' : times[Math.floor(times.length / 2)] ?? '19:00';
   const guests = Math.min(Math.max(Number(query.guests) || 2, 1), r.max_party);
 
-  // Step 1 → "Table available?"
+  // Step 1 → "Mesa disponível?"
   let result: Availability | undefined, checkError = '';
   if (query.date && query.time && query.guests && !query.edit) {
     try { result = checkAvailability(db, r, hours, { date: query.date, time: query.time, guests: Number(query.guests) }); }
-    catch (e) { checkError = message(e, 'Please check your selection.'); }
+    catch (e) { checkError = message(e, 'Verifique os dados seleccionados.'); }
   }
   const link = (d: string, t: string, extra = '') => `${base}?${new URLSearchParams({ date: d, time: t, guests: String(guests) })}${extra}`;
 
@@ -61,21 +61,21 @@ export function BookingFlow({ restaurant: r, query, surface }: { restaurant: Pub
         <Steps current={2} />
         <div className="selection">
           <span className="available-dot" aria-hidden="true" />
-          <p><strong>Table available</strong> · {formatDate(query.date!)} at {query.time} · {guests} {guests === 1 ? 'guest' : 'guests'}</p>
-          <Link href={link(query.date!, query.time!, '&edit=1')}>Change</Link>
+          <p><strong>Mesa disponível</strong> · {formatDate(query.date!)} às {query.time} · {guests} {guests === 1 ? 'pessoa' : 'pessoas'}</p>
+          <Link href={link(query.date!, query.time!, '&edit=1')}>Alterar</Link>
         </div>
         {query.error && <p role="alert" className="notice error">{query.error}</p>}
         <form action={reserveAction} className="stack">
           <input type="hidden" name="slug" value={r.slug} /><input type="hidden" name="surface" value={surface} />
           <input type="hidden" name="date" value={query.date} /><input type="hidden" name="time" value={query.time} /><input type="hidden" name="guests" value={guests} />
-          <label>Full name<input name="name" autoComplete="name" maxLength={100} required /></label>
+          <label>Nome completo<input name="name" autoComplete="name" maxLength={100} required /></label>
           <div className="form-row">
             <label>Email<input type="email" name="email" autoComplete="email" maxLength={254} required /></label>
-            <label>Phone <span>(optional)</span><input type="tel" name="phone" autoComplete="tel" maxLength={30} /></label>
+            <label>Telefone <span>(opcional)</span><input type="tel" name="phone" autoComplete="tel" maxLength={30} /></label>
           </div>
-          <label>Notes for the restaurant <span>(optional)</span><textarea name="notes" maxLength={500} rows={3} placeholder="Allergies, high chair, celebration…" /></label>
-          <button>Confirm booking</button>
-          <p className="fine">We check availability again when you confirm. No payment required.</p>
+          <label>Observações para o restaurante <span>(opcional)</span><textarea name="notes" maxLength={500} rows={3} placeholder="Alergias, cadeira de bebé, celebração…" /></label>
+          <button>Confirmar reserva</button>
+          <p className="fine">A disponibilidade é verificada novamente ao confirmar. Não é necessário pagar.</p>
         </form>
       </div>
     );
@@ -88,32 +88,32 @@ export function BookingFlow({ restaurant: r, query, surface }: { restaurant: Pub
       {checkError && <p role="alert" className="notice error">{checkError}</p>}
       <form action={base} className="stack">
         <div className="form-row three">
-          <label>Date<input type="date" name="date" min={first} max={addDays(first, r.max_days_ahead)} defaultValue={date} required /></label>
-          <label>Time<select name="time" defaultValue={time}>{times.map(t => <option key={t}>{t}</option>)}</select></label>
-          <label>Guests<select name="guests" defaultValue={guests}>{Array.from({ length: r.max_party }, (_, i) => <option key={i} value={i + 1}>{i + 1} {i === 0 ? 'guest' : 'guests'}</option>)}</select></label>
+          <label>Data<input type="date" name="date" min={first} max={addDays(first, r.max_days_ahead)} defaultValue={date} required /></label>
+          <label>Hora<select name="time" defaultValue={time}>{times.map(t => <option key={t}>{t}</option>)}</select></label>
+          <label>Pessoas<select name="guests" defaultValue={guests}>{Array.from({ length: r.max_party }, (_, i) => <option key={i} value={i + 1}>{i + 1} {i === 0 ? 'pessoa' : 'pessoas'}</option>)}</select></label>
         </div>
-        <button>Check availability</button>
+        <button>Verificar disponibilidade</button>
       </form>
       {result && !result.available && (
         <div className="alternatives" role="status">
           <h3>{result.reason}</h3>
           {result.alternatives.length ? (
             <>
-              <p>{result.alternatives[0].date === query.date ? 'These times are free that day:' : `The next free times are on ${formatDate(result.alternatives[0].date)}:`}</p>
+              <p>{result.alternatives[0].date === query.date ? 'Estes horários estão disponíveis nesse dia:' : `Os próximos horários disponíveis são em ${formatDate(result.alternatives[0].date)}:`}</p>
               <ul>{result.alternatives.map(a => <li key={a.date + a.time}><Link className="time-pill" href={link(a.date, a.time)}>{a.date === query.date ? a.time : `${formatDate(a.date)} · ${a.time}`}</Link></li>)}</ul>
             </>
-          ) : <p>No tables for {guests} are free in the coming week. {r.phone ? `Please call ${r.phone}.` : 'Please contact the restaurant.'}</p>}
+          ) : <p>Não há mesas para {guests} disponíveis na próxima semana. {r.phone ? `Ligue para ${r.phone}.` : 'Contacte o restaurante.'}</p>}
         </div>
       )}
-      <p className="fine">Tables are held for {r.seating_minutes} minutes. Online bookings for up to {r.max_party} guests.</p>
+      <p className="fine">As mesas são reservadas durante {r.seating_minutes} minutos. Reservas online para até {r.max_party} pessoas.</p>
     </div>
   );
 }
 
 function Steps({ current }: { current: 1 | 2 | 3 }) {
   return (
-    <ol className="steps" aria-label="Booking progress">
-      {['Date & time', 'Your details', 'Confirmed'].map((label, i) => (
+    <ol className="steps" aria-label="Progresso da reserva">
+      {['Data e hora', 'Os seus dados', 'Confirmada'].map((label, i) => (
         <li key={label} className={i + 1 === current ? 'current' : i + 1 < current ? 'done' : ''} aria-current={i + 1 === current ? 'step' : undefined}>
           <span>{i + 1 < current ? '✓' : i + 1}</span>{label}
         </li>
