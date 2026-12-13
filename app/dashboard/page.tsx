@@ -94,9 +94,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <span className={`status ${x.status}`}>{LABEL[x.status] ?? x.status}</span>
         )}
         <details className="booking-more" key={`${x.status}-${x.table_id}`}>
-          <summary aria-label={`Mais opções para ${x.name}`} title="Mais opções">
-            ⋯
-          </summary>
+          <summary aria-label={`Mais opções para ${x.name}`}>Mais</summary>
           <div className="booking-menu">
             <p>
               <a href={`mailto:${x.email}`}>{x.email}</a>
@@ -156,11 +154,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="day-controls">
           <nav className="day-switch" aria-label="Mudar de dia">
             <Link className="button secondary small" href={dayUrl(addDays(date, -1))} aria-label="Dia anterior">
-              ←
+              Anterior
             </Link>
             <DateJump date={date} />
             <Link className="button secondary small" href={dayUrl(addDays(date, 1))} aria-label="Dia seguinte">
-              →
+              Seguinte
             </Link>
             {!isToday && (
               <Link className="button secondary small" href={dayUrl(today())}>
@@ -169,7 +167,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
           </nav>
           <Link className="button" href={`/book/${r.slug}`} target="_blank" rel="noreferrer">
-            ＋ Nova reserva
+            Nova reserva
           </Link>
         </div>
       </header>
@@ -271,8 +269,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                           <form action={unblockTableAction}>
                             <input type="hidden" name="id" value={b.id} />
                             <input type="hidden" name="back" value={back} />
-                            <button className="icon-button" aria-label={`Desbloquear ${t.name}, ${formatBlock(b)}`} title="Desbloquear">
-                              ×
+                            <button className="text-button" aria-label={`Desbloquear ${t.name}, ${formatBlock(b)}`}>
+                              Desbloquear
                             </button>
                           </form>
                         </li>

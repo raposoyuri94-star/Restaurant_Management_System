@@ -46,7 +46,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
             <li key={s.id} className={i === index ? 'current' : i < reached ? 'done' : ''}>
               {i <= reached && i !== index ? (
                 <Link href={`/onboarding?step=${s.id}`}>
-                  <span>{i < reached ? '✓' : i + 1}</span>
+                  <span>{i + 1}</span>
                   {s.label}
                 </Link>
               ) : (

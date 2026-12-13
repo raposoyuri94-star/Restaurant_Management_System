@@ -117,7 +117,7 @@ export default async function AdminRestaurants({ searchParams }: { searchParams:
         </div>
       </section>
       <details className="panel add-restaurant" open={!!query.error || undefined}>
-        <summary>＋ Adicionar restaurante</summary>
+        <summary>Adicionar restaurante</summary>
         <p className="subtle">
           Para um restaurante com contrato assinado. A conta é criada com o email do restaurante, que recebe um link para escolher a
           palavra-passe e configurar o resto.
@@ -190,7 +190,7 @@ export default async function AdminRestaurants({ searchParams }: { searchParams:
                     <small>{r.email}</small>
                     <small>
                       <Link href={`/book/${r.slug}`} target="_blank">
-                        Página de reservas ↗
+                        Página de reservas
                       </Link>
                     </small>
                   </td>

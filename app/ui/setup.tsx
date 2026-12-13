@@ -37,7 +37,7 @@ export function TablesEditor({ tables, back, limit }: { tables: Table[]; back: s
             </form>
             <form action={removeTableAction}>
               <input type="hidden" name="back" value={back} /><input type="hidden" name="id" value={t.id} />
-              <button className="icon-button" aria-label={`Remover ${t.name}`} title="Remover">×</button>
+              <button className="text-button" aria-label={`Remover ${t.name}`}>Remover</button>
             </form>
           </li>
         ))}

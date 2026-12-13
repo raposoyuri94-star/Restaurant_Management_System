@@ -37,13 +37,13 @@ export function WorkspaceNavigation({ bookingUrl, logoutForm, mobile = false }: 
       <summary className={accountActive ? 'selected' : undefined}><NavigationIcon name="more"/><span>Mais</span></summary>
       <div className="mobile-more-panel">
         {manage.map(link => <Link key={link.href} href={link.href} aria-current={current(link.href)}>{link.name}</Link>)}
-        <a href={bookingUrl} target="_blank" rel="noreferrer">Ver página de reservas ↗</a>
+        <a href={bookingUrl} target="_blank" rel="noreferrer">Ver página de reservas</a>
         {logoutForm}
       </div>
     </details> : <>
       <p className="navigation-group">Restaurante</p>
       {manage.map(link => <Link key={link.href} href={link.href} className={pathname === link.href ? 'selected' : 'quiet'} aria-current={current(link.href)}>{link.name}</Link>)}
-      <a className="quiet" href={bookingUrl} target="_blank" rel="noreferrer">Ver página de reservas ↗</a>
+      <a className="quiet" href={bookingUrl} target="_blank" rel="noreferrer">Ver página de reservas</a>
     </>}
   </nav>;
 }
