@@ -51,7 +51,7 @@ The Next.js app deploys from GitHub to Vercel; PostgreSQL stays in Neon and DNS 
 | `DATABASE_URL` | Neon pooled PostgreSQL URL, including the provider's TLS settings |
 | `APP_URL` | `https://reservas.nexzoagency.co` |
 | `PLATFORM_OWNER_EMAIL` | Your platform owner email |
-| `TZ` | `Africa/Maputo` |
+| `APP_TIME_ZONE` | Optional. Defaults to `Africa/Maputo`; Vercel reserves `TZ`, so the app sets its time zone itself at startup |
 | `RESEND_API_KEY` | Private Resend sending key |
 | `EMAIL_FROM` | Sender address on the exact domain verified in Resend |
 
