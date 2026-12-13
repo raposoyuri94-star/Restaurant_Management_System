@@ -4,21 +4,23 @@ import { database, type Reservation } from '../../lib/db';
 import { getHours, allTimes, today, validDate, validTime, toMinutes, fromMinutes, formatDate, addDays } from '../../lib/booking';
 import { activeTables, blocksOn, formatBlock } from '../../lib/restaurants';
 import { updateReservationAction, assignTableAction, blockTableAction, unblockTableAction } from '../actions';
-import { notificationLabel } from '../../lib/locale';
 import { after } from 'next/server';
 import { deliverPending } from '../../lib/notifications';
 import { RefreshReservations } from '../ui/WorkspaceNavigation';
+import { DateJump, TimeJump, MenuCloser } from '../ui/DayControls';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Reservas e mesas' };
+export const metadata = { title: 'Reservas' };
 
 const LABEL: Record<string, string> = {
   confirmed: 'Confirmada',
-  seated: 'Sentados',
-  completed: 'Concluída',
+  seated: 'À mesa',
+  completed: 'Saiu',
   cancelled: 'Cancelada',
-  no_show: 'Falta',
+  no_show: 'Não veio',
 };
+
+type Row = Reservation & { confirmation: string | null };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
@@ -28,22 +30,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const db = database();
   const times = allTimes(r, await getHours(db, r.id));
   const date = query.date && validDate(query.date) ? query.date : today();
+  const isToday = date === today();
   const now = new Date();
   const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(Math.floor(now.getMinutes() / 15) * 15).padStart(2, '0')}`;
   const time = query.time && validTime(query.time) ? query.time : (times.find((t) => t >= nowTime) ?? times[0] ?? '19:00');
-  const view = query.view === 'tables' ? 'tables' : 'reservations';
   const search = (query.q ?? '').trim().slice(0, 100);
-  const status = query.status && Object.hasOwn(LABEL, query.status) ? query.status : '';
-  const serviceUrl = (nextView = view, nextDate = date, filtered = true) =>
-    '/dashboard?' +
-    new URLSearchParams({
-      date: nextDate,
-      time,
-      view: nextView,
-      ...(filtered && search ? { q: search } : {}),
-      ...(filtered && status ? { status } : {}),
-    });
-  const back = serviceUrl();
+  const dayUrl = (nextDate = date) => '/dashboard?' + new URLSearchParams({ date: nextDate, time });
+  const back = dayUrl() + (search ? '&' + new URLSearchParams({ q: search }) : '');
 
   const tables = await activeTables(db, r.id);
   const reservations = (await db
@@ -52,41 +45,138 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       (SELECT n.status FROM notifications n WHERE n.reservation_id=r.id ORDER BY n.id DESC LIMIT 1) AS confirmation
     FROM reservations r JOIN tables t ON t.id=r.table_id WHERE r.restaurant_id=? AND r.date=? ORDER BY r.time, r.id`,
     )
-    .all(r.id, date)) as (Reservation & { confirmation: string | null })[];
-  const active = reservations.filter((x) => x.status === 'confirmed' || x.status === 'seated');
-  const matching = reservations.filter(
-    (x) =>
-      (!status || x.status === status) &&
-      (!search ||
-        [x.name, x.email, x.phone, x.code ?? ''].some((value) =>
-          value.toLocaleLowerCase('pt-MZ').includes(search.toLocaleLowerCase('pt-MZ')),
-        )),
-  );
+    .all(r.id, date)) as Row[];
+  const live = (x: Row) => x.status === 'confirmed' || x.status === 'seated';
+  const active = reservations.filter(live);
+  const matches = (x: Row) =>
+    !search || [x.name, x.email, x.phone, x.code ?? ''].some((v) => v.toLocaleLowerCase('pt-MZ').includes(search.toLocaleLowerCase('pt-MZ')));
+  const upcoming = active.filter(matches);
+  const finished = reservations.filter((x) => !live(x) && matches(x));
+  const guests = active.reduce((n, x) => n + x.guests, 0);
+  const seated = active.filter((x) => x.status === 'seated').length;
+
   const at = toMinutes(time);
   const holding = new Map(active.filter((x) => at >= toMinutes(x.time) && at < toMinutes(x.time) + x.duration).map((x) => [x.table_id, x]));
   const blocks = await blocksOn(db, r.id, date);
   const blockedNow = new Map(blocks.filter((b) => at >= b.start_min && at < b.end_min).map((b) => [b.table_id, b]));
-  const unavailable = new Set([...holding.keys(), ...blockedNow.keys()]);
-  const counts = Object.fromEntries(Object.keys(LABEL).map((s) => [s, reservations.filter((x) => x.status === s).length]));
+  const free = tables.filter((t) => !holding.has(t.id) && !blockedNow.has(t.id)).length;
+
+  const booking = (x: Row) => (
+    <li key={x.id} className={`visit ${x.status}`}>
+      <span className="booking-time">{x.time}</span>
+      <div className="booking-main">
+        <strong>{x.name}</strong>
+        <span className="booking-meta">
+          {x.guests} {x.guests === 1 ? 'pessoa' : 'pessoas'} · {x.table_name}
+        </span>
+        {x.notes && <span className="booking-note">“{x.notes}”</span>}
+        {x.confirmation === 'failed' && <span className="booking-warning">O email de confirmação não foi enviado.</span>}
+      </div>
+      <div className="booking-actions">
+        {x.status === 'confirmed' ? (
+          <form action={updateReservationAction}>
+            <input type="hidden" name="id" value={x.id} />
+            <input type="hidden" name="back" value={back} />
+            <button name="status" value="seated" className="small">
+              Chegou
+            </button>
+          </form>
+        ) : x.status === 'seated' ? (
+          <form action={updateReservationAction}>
+            <input type="hidden" name="id" value={x.id} />
+            <input type="hidden" name="back" value={back} />
+            <span className={`status ${x.status}`}>{LABEL[x.status]}</span>
+            <button name="status" value="completed" className="small secondary">
+              Saiu
+            </button>
+          </form>
+        ) : (
+          <span className={`status ${x.status}`}>{LABEL[x.status] ?? x.status}</span>
+        )}
+        <details className="booking-more" key={`${x.status}-${x.table_id}`}>
+          <summary aria-label={`Mais opções para ${x.name}`} title="Mais opções">
+            ⋯
+          </summary>
+          <div className="booking-menu">
+            <p>
+              <a href={`mailto:${x.email}`}>{x.email}</a>
+              {x.phone && <a href={`tel:${x.phone.replace(/[^+\d]/g, '')}`}>{x.phone}</a>}
+              {x.code && <small>Referência {x.code}</small>}
+            </p>
+            {live(x) && (
+              <form action={assignTableAction} className="assign">
+                <input type="hidden" name="id" value={x.id} />
+                <input type="hidden" name="back" value={back} />
+                <label>
+                  Mudar de mesa
+                  <select name="table" defaultValue={x.table_id}>
+                    {tables
+                      .filter((t) => t.capacity >= x.guests || t.id === x.table_id)
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} · {t.capacity} lugares
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button className="secondary small">Mudar</button>
+              </form>
+            )}
+            {x.status === 'confirmed' && (
+              <form action={updateReservationAction} className="booking-menu-actions">
+                <input type="hidden" name="id" value={x.id} />
+                <input type="hidden" name="back" value={back} />
+                <button name="status" value="no_show" className="secondary small">
+                  Não veio
+                </button>
+                <button name="status" value="cancelled" className="secondary small danger">
+                  Cancelar reserva
+                </button>
+              </form>
+            )}
+          </div>
+        </details>
+      </div>
+    </li>
+  );
 
   return (
-    <main className={`dashboard service-page view-${view}`}>
-      <header className="page-header">
+    <main className="dashboard day-page">
+      <MenuCloser />
+      <header className="day-header">
         <div>
-          <p className="eyebrow">{date === today() ? 'Hoje' : formatDate(date)}</p>
-          <h1>{view === 'tables' ? 'Mesas e disponibilidade' : 'Reservas'}</h1>
-          <p className="subtle">
-            {view === 'tables' ? 'Veja a sala e bloqueie mesas quando precisar.' : 'Encontre os seus clientes e acompanhe as chegadas.'}
+          <p className="eyebrow">{isToday ? 'Hoje' : 'Reservas'}</p>
+          <h1>{formatDate(date)}</h1>
+          <p className="day-summary">
+            {active.length === 0
+              ? 'Sem reservas'
+              : `${active.length} ${active.length === 1 ? 'reserva' : 'reservas'} · ${guests} ${guests === 1 ? 'pessoa' : 'pessoas'}${seated ? ` · ${seated} à mesa` : ''}`}
           </p>
         </div>
-        <Link className="button" href={`/book/${r.slug}`} target="_blank" rel="noreferrer">
-          ＋ Nova reserva
-        </Link>
+        <div className="day-controls">
+          <nav className="day-switch" aria-label="Mudar de dia">
+            <Link className="button secondary small" href={dayUrl(addDays(date, -1))} aria-label="Dia anterior">
+              ←
+            </Link>
+            <DateJump date={date} />
+            <Link className="button secondary small" href={dayUrl(addDays(date, 1))} aria-label="Dia seguinte">
+              →
+            </Link>
+            {!isToday && (
+              <Link className="button secondary small" href={dayUrl(today())}>
+                Hoje
+              </Link>
+            )}
+          </nav>
+          <Link className="button" href={`/book/${r.slug}`} target="_blank" rel="noreferrer">
+            ＋ Nova reserva
+          </Link>
+        </div>
       </header>
+
       {query.welcome && (
         <p className="notice success" role="status">
-          A sua subscrição está activa e a página de reservas está disponível. Próximo passo:{' '}
-          <Link href="/dashboard/website">adicione o formulário de reservas ao seu site</Link>.
+          Está tudo pronto. Último passo: <Link href="/dashboard/website">ponha o botão de reservas no seu site</Link>.
         </p>
       )}
       {query.error && (
@@ -96,119 +186,86 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
       {query.saved === 'table' && !query.error && (
         <p className="notice success" role="status">
-          Disponibilidade da mesa actualizada.
+          Mesa actualizada.
         </p>
       )}
 
-      <nav className="service-views" aria-label="Vista do serviço">
-        <Link href={serviceUrl('reservations')} aria-current={view === 'reservations' ? 'page' : undefined}>
-          Reservas <span>{reservations.length}</span>
-        </Link>
-        <Link href={serviceUrl('tables')} aria-current={view === 'tables' ? 'page' : undefined}>
-          Mesas <span>{tables.length}</span>
-        </Link>
-      </nav>
-      <form className={`toolbar service-toolbar ${view}`} key={`${view}-${date}-${time}`}>
-        <input type="hidden" name="view" value={view} />
-        {search && <input type="hidden" name="q" value={search} />}
-        {status && <input type="hidden" name="status" value={status} />}
-        <Link className="button secondary small previous-day" href={serviceUrl(view, addDays(date, -1))} aria-label="Dia anterior">
-          ←
-        </Link>
-        <label>
-          Data do serviço
-          <input type="date" name="date" defaultValue={date} required />
-        </label>
-        <Link className="button secondary small next-day" href={serviceUrl(view, addDays(date, 1))} aria-label="Dia seguinte">
-          →
-        </Link>
-        {view === 'tables' ? (
-          <label>
-            Sala às
-            <select name="time" defaultValue={time}>
-              {(times.includes(time) ? times : [time, ...times]).map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <input type="hidden" name="time" value={time} />
-        )}
-        <button className="secondary apply-service">Ver {view === 'tables' ? 'mesas' : 'reservas'}</button>
-        {date !== today() && (
-          <Link href={serviceUrl(view, today())} className="text-link">
-            Voltar a hoje
-          </Link>
-        )}
-      </form>
-
-      <section className="stats">
-        <div>
-          <span>Reservas</span>
-          <strong>{active.length}</strong>
-          <small>Confirmados e sentados</small>
-        </div>
-        <div>
-          <span>Clientes esperados</span>
-          <strong>{active.reduce((n, x) => n + x.guests, 0)}</strong>
-          <small>Para este dia</small>
-        </div>
-        <div>
-          <span>Mesas livres</span>
-          <strong>
-            {tables.length - unavailable.size}
-            <em> / {tables.length}</em>
-          </strong>
-          <small>Às {time}</small>
-        </div>
-        <div>
-          <span>Resultados</span>
-          <strong>
-            {counts.completed}
-            <em> concluídas</em>
-          </strong>
-          <small>
-            {counts.no_show} faltas · {counts.cancelled} canceladas
-          </small>
-        </div>
-      </section>
-
-      {view === 'tables' && (
-        <section className="panel" id="tables">
-          <div className="section-heading">
-            <div>
-              <h2>Sala</h2>
-              <p>Ocupação das mesas às {time}</p>
-            </div>
-            <div className="legend">
-              <span className="free">Livre</span>
-              <span className="booked">Reservada</span>
-              <span className="seated">Sentados</span>
-              <span className="blocked">Indisponível</span>
-            </div>
+      <div className="day-layout">
+        <section className="panel day-bookings" aria-labelledby="bookings-title">
+          <div className="section-heading compact">
+            <h2 id="bookings-title">Reservas</h2>
+            <RefreshReservations />
           </div>
-          <p className="hint">
-            Este mapa mostra as reservas às {time}. Para adicionar mesas ou alterar a capacidade, abra{' '}
-            <Link href="/dashboard/settings">Definições</Link>.
-          </p>
-          <div className="floor">
+          {reservations.length > 8 && (
+            <form className="booking-search" role="search" aria-label="Procurar reserva" key={search}>
+              <input type="hidden" name="date" value={date} />
+              <input type="hidden" name="time" value={time} />
+              <label className="sr-only" htmlFor="booking-search">
+                Procurar cliente
+              </label>
+              <input id="booking-search" type="search" name="q" defaultValue={search} placeholder="Procurar por nome ou telefone" maxLength={100} />
+              {search && <Link href={dayUrl()}>Limpar</Link>}
+            </form>
+          )}
+          {reservations.length === 0 ? (
+            <div className="empty">
+              <h3>Ainda não há reservas para este dia.</h3>
+              <p>Quando um cliente reservar, aparece aqui.</p>
+              <Link href="/dashboard/website">Pôr o botão de reservas no seu site</Link>
+            </div>
+          ) : upcoming.length === 0 && finished.length === 0 ? (
+            <div className="empty">
+              <h3>Nenhuma reserva encontrada.</h3>
+              <Link href={dayUrl()}>Mostrar todas</Link>
+            </div>
+          ) : (
+            <>
+              {upcoming.length > 0 ? <ol className="bookings">{upcoming.map(booking)}</ol> : <p className="subtle">Não há mais clientes por chegar.</p>}
+              {finished.length > 0 && (
+                <details className="finished">
+                  <summary>
+                    Saíram, não vieram ou cancelaram <span>{finished.length}</span>
+                  </summary>
+                  <ol className="bookings">{finished.map(booking)}</ol>
+                </details>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className="panel day-tables" aria-labelledby="tables-title">
+          <div className="section-heading compact">
+            <div>
+              <h2 id="tables-title">Mesas</h2>
+              <p>
+                {free} de {tables.length} livres
+              </p>
+            </div>
+            <TimeJump time={time} times={times} />
+          </div>
+          <ul className="table-list">
             {tables.map((t) => {
               const res = holding.get(t.id);
               const blockNow = blockedNow.get(t.id);
               const own = blocks.filter((b) => b.table_id === t.id);
+              const state = blockNow ? 'blocked' : res ? res.status : 'free';
               return (
-                <div key={t.id} className={`dining-table ${blockNow ? 'blocked' : res ? res.status : 'free'}`}>
-                  <strong>{t.name}</strong>
-                  <span>
-                    {t.capacity} lugares{!t.online && ' · só no local'}
+                <li key={t.id} className={`table-row ${state}`}>
+                  <div className="table-row-main">
+                    <strong>{t.name}</strong>
+                    <span>
+                      {t.capacity} lugares{!t.online && ' · só no local'}
+                    </span>
+                  </div>
+                  <span className="table-state">
+                    {blockNow ? 'Bloqueada' : res ? `${res.name.split(' ')[0]} · ${res.time}` : 'Livre'}
                   </span>
-                  <small>{blockNow ? 'Indisponível' : res ? `${res.name.split(' ')[0]} · ${res.guests} · ${res.time}` : 'Livre'}</small>
                   {own.length > 0 && (
                     <ul className="table-blocks" aria-label={`Bloqueios de ${t.name}`}>
                       {own.map((b) => (
                         <li key={b.id}>
                           <span>
-                            {formatBlock(b)}
+                            Bloqueada {formatBlock(b)}
                             {b.reason && ` · ${b.reason}`}
                           </span>
                           <form action={unblockTableAction}>
@@ -229,6 +286,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         <input type="hidden" name="id" value={t.id} />
                         <input type="hidden" name="date" value={date} />
                         <input type="hidden" name="back" value={back} />
+                        <label className="check">
+                          <input type="checkbox" name="all_day" />
+                          Todo o dia
+                        </label>
                         <div className="form-row">
                           <label>
                             Das
@@ -239,10 +300,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                             <input type="time" name="to" defaultValue={fromMinutes(Math.min(at + 120, 1425))} step={900} />
                           </label>
                         </div>
-                        <label className="check">
-                          <input type="checkbox" name="all_day" />
-                          Todo o dia
-                        </label>
                         <label>
                           Motivo <span>(opcional)</span>
                           <input name="reason" maxLength={80} placeholder="Evento privado" />
@@ -251,157 +308,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       </form>
                     </details>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
+          <p className="fine">
+            Para adicionar mesas, abra <Link href="/dashboard/settings">Definições</Link>.
+          </p>
         </section>
-      )}
-
-      {view === 'reservations' && (
-        <section className="panel" id="reservations">
-          <div className="section-heading">
-            <div>
-              <h2>Lista de clientes</h2>
-              <p>
-                {reservations.length} {reservations.length === 1 ? 'reserva' : 'reservas'} em {formatDate(date)}
-              </p>
-            </div>
-            <RefreshReservations />
-          </div>
-          <form className="reservation-filters" role="search" aria-label="Pesquisar reservas" key={`${search}-${status}`}>
-            <input type="hidden" name="view" value="reservations" />
-            <input type="hidden" name="date" value={date} />
-            <input type="hidden" name="time" value={time} />
-            <label>
-              Procurar cliente
-              <input type="search" name="q" defaultValue={search} placeholder="Nome, email, telefone ou referência" maxLength={100} />
-            </label>
-            <label>
-              Estado
-              <select name="status" defaultValue={status}>
-                <option value="">Todas as reservas</option>
-                {Object.entries(LABEL).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="secondary">Pesquisar</button>
-            {(search || status) && <Link href={serviceUrl('reservations', date, false)}>Limpar filtros</Link>}
-          </form>
-          {reservations.length === 0 ? (
-            <div className="empty">
-              <h3>Ainda não há reservas para este dia.</h3>
-              <p>Partilhe a página de reservas ou adicione o formulário ao seu site.</p>
-              <Link href="/dashboard/website">Obter formulário de reservas</Link>
-            </div>
-          ) : matching.length === 0 ? (
-            <div className="empty">
-              <h3>Nenhuma reserva corresponde à pesquisa.</h3>
-              <p>Experimente outro nome ou estado.</p>
-              <Link href={serviceUrl('reservations', date, false)}>Mostrar todas as reservas</Link>
-            </div>
-          ) : (
-            <div className="table-scroll">
-              <table className="guest-table">
-                <thead>
-                  <tr>
-                    <th>Hora</th>
-                    <th>Cliente</th>
-                    <th>Pessoas</th>
-                    <th>Mesa</th>
-                    <th>Estado</th>
-                    <th>
-                      <span className="sr-only">Acções</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matching.map((x) => {
-                    const live = x.status === 'confirmed' || x.status === 'seated';
-                    return (
-                      <tr key={x.id} className={live ? '' : 'muted-row'}>
-                        <td>
-                          <strong>{x.time}</strong>
-                          <small>{x.duration} min</small>
-                        </td>
-                        <td>
-                          {x.name}
-                          <small>
-                            {x.email}
-                            {x.phone && ` · ${x.phone}`}
-                          </small>
-                          {x.notes && <small className="note">“{x.notes}”</small>}
-                          {x.confirmation && (
-                            <small className="confirmation">Email de confirmação: {notificationLabel(x.confirmation)}</small>
-                          )}
-                        </td>
-                        <td>
-                          {x.guests} {x.guests === 1 ? 'pessoa' : 'pessoas'}
-                        </td>
-                        <td>
-                          {live ? (
-                            <form action={assignTableAction} className="assign">
-                              <input type="hidden" name="id" value={x.id} />
-                              <input type="hidden" name="back" value={back} />
-                              <label className="sr-only" htmlFor={`table-${x.id}`}>
-                                Mesa para {x.name}
-                              </label>
-                              <select id={`table-${x.id}`} name="table" defaultValue={x.table_id}>
-                                {tables
-                                  .filter((t) => t.capacity >= x.guests || t.id === x.table_id)
-                                  .map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                      {t.name} ({t.capacity})
-                                    </option>
-                                  ))}
-                              </select>
-                              <button className="text-button">Mover</button>
-                            </form>
-                          ) : (
-                            x.table_name
-                          )}
-                        </td>
-                        <td>
-                          <span className={`status ${x.status}`}>{LABEL[x.status] ?? x.status}</span>
-                        </td>
-                        <td>
-                          {live && (
-                            <form action={updateReservationAction} className="row-actions">
-                              <input type="hidden" name="id" value={x.id} />
-                              <input type="hidden" name="back" value={back} />
-                              {x.status === 'confirmed' && (
-                                <>
-                                  <button name="status" value="seated" className="small">
-                                    Sentar
-                                  </button>
-                                  <button name="status" value="no_show" className="text-button">
-                                    Falta
-                                  </button>
-                                  <button name="status" value="cancelled" className="text-button danger">
-                                    Cancelar
-                                  </button>
-                                </>
-                              )}
-                              {x.status === 'seated' && (
-                                <button name="status" value="completed" className="small secondary">
-                                  Concluir visita
-                                </button>
-                              )}
-                            </form>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+      </div>
     </main>
   );
 }

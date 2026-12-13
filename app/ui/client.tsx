@@ -46,47 +46,49 @@ export function BookingButtonBuilder({ pageUrl, embedUrl, scriptUrl, previewEmbe
   return (
     <form action={saveBrandAction} className="button-builder">
       <Script src="/widget.js" strategy="afterInteractive" />
-      <div className="form-row">
-        <label>Texto do botão<input name="label" value={brand.label} maxLength={40} required onChange={e => set('label', e.target.value)} /></label>
-        <label>Cor
-          <span className="color-field">
-            <input type="color" value={brand.color} onChange={e => { set('color', e.target.value); setColorText(e.target.value); }} aria-label="Escolher cor" />
-            <input name="color" value={colorText} maxLength={7} required pattern="#[0-9a-fA-F]{6}" spellCheck={false} aria-label="Código da cor"
-              onChange={e => { setColorText(e.target.value); if (/^#[0-9a-f]{6}$/i.test(e.target.value)) set('color', e.target.value.toLowerCase()); }} />
-          </span>
-        </label>
-      </div>
-      <div className="form-row three">
-        <label>Tipo de letra
-          <select name="font" value={brand.font} onChange={e => set('font', e.target.value as Brand['font'])}>
-            {Object.entries(FONTS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-          </select>
-        </label>
-        <label>Cantos
-          <select name="corners" value={brand.corners} onChange={e => set('corners', e.target.value as Brand['corners'])}>
-            {Object.entries(CORNERS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-          </select>
-        </label>
-        <label>Fundo da página de reservas
-          <select name="background" value={brand.background} onChange={e => set('background', e.target.value as Brand['background'])}>
-            {Object.entries(BACKGROUNDS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-          </select>
-        </label>
-      </div>
-      <p className="hint">A cor, os cantos e o tipo de letra também mudam a página de reservas, o formulário e a janela que o botão abre, para combinarem com o seu site. «Igual ao meu site» usa o tipo de letra do seu site no botão.</p>
       <div className={`button-preview bg-${brand.background}`}>
-        <span className="hint">Pré-visualização. Toque para experimentar.</span>
+        <span className="hint">Assim fica o botão no seu site. Toque para experimentar.</span>
         <a href={pageUrl} data-nexzo-booking={previewEmbedUrl} style={styleObject(buttonCss(preview))}>{preview.label}</a>
-      </div>
-      <div className="builder-actions">
-        <button type="submit">Guardar</button>
-        {dirty && <span className="hint" role="status">Alterações por guardar. Guarde para actualizar o botão e a página de reservas.</span>}
       </div>
       <div className="code-block">
         <pre><code>{snippet}</code></pre>
         <CopyButton text={snippet} label="Copiar código do botão" />
       </div>
-      <p className="fine">Só precisa de colar o código uma vez. Quando guardar alterações aqui, o botão no seu site actualiza-se sozinho.</p>
+      <details className="builder-options" open={dirty || undefined}>
+        <summary>Mudar o texto, a cor ou o estilo do botão</summary>
+        <div className="form-row">
+          <label>Texto do botão<input name="label" value={brand.label} maxLength={40} required onChange={e => set('label', e.target.value)} /></label>
+          <label>Cor
+            <span className="color-field">
+              <input type="color" value={brand.color} onChange={e => { set('color', e.target.value); setColorText(e.target.value); }} aria-label="Escolher cor" />
+              <input name="color" value={colorText} maxLength={7} required pattern="#[0-9a-fA-F]{6}" spellCheck={false} aria-label="Código da cor"
+                onChange={e => { setColorText(e.target.value); if (/^#[0-9a-f]{6}$/i.test(e.target.value)) set('color', e.target.value.toLowerCase()); }} />
+            </span>
+          </label>
+        </div>
+        <div className="form-row three">
+          <label>Tipo de letra
+            <select name="font" value={brand.font} onChange={e => set('font', e.target.value as Brand['font'])}>
+              {Object.entries(FONTS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          </label>
+          <label>Cantos
+            <select name="corners" value={brand.corners} onChange={e => set('corners', e.target.value as Brand['corners'])}>
+              {Object.entries(CORNERS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          </label>
+          <label>Fundo da página de reservas
+            <select name="background" value={brand.background} onChange={e => set('background', e.target.value as Brand['background'])}>
+              {Object.entries(BACKGROUNDS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="hint">O estilo também se aplica à página de reservas e à janela que o botão abre.</p>
+        <div className="builder-actions">
+          <button type="submit">Guardar</button>
+          {dirty && <span className="hint" role="status">Alterações por guardar.</span>}
+        </div>
+      </details>
     </form>
   );
 }
