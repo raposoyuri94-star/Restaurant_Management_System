@@ -27,9 +27,6 @@ import {
   setTableOnline,
   blockTable,
   unblockTable,
-  choosePlan,
-  startFirstPeriod,
-  ownerSetSubscription,
 } from '../lib/restaurants.ts';
 
 const field = (f: FormData, name: string) => String(f.get(name) ?? '').trim();
@@ -215,8 +212,8 @@ export async function saveSetupAction(form: FormData) {
     async () => {
       await saveSetup(database(), r.id, hours, rules, r.email);
       if (r.onboarding !== 'done') {
-        await advanceOnboarding(database(), r.id, r.onboarding, 'plan');
-        return '/onboarding?step=plan';
+        await advanceOnboarding(database(), r.id, r.onboarding, 'done');
+        return '/dashboard?welcome=1';
       }
     },
     'setup',
@@ -300,42 +297,6 @@ export async function unblockTableAction(form: FormData) {
     safePath(field(form, 'back'), '/dashboard'),
     async () => await unblockTable(database(), r.id, int(form, 'id'), r.email),
     'table',
-  );
-}
-
-// ---------- subscription ----------
-export async function choosePlanAction(form: FormData) {
-  const r = await requireRestaurant();
-  await attempt(
-    safePath(field(form, 'back'), '/dashboard/subscription'),
-    async () => {
-      await choosePlan(database(), r.id, field(form, 'plan'), r.email);
-      if (r.onboarding !== 'done') {
-        await advanceOnboarding(database(), r.id, r.onboarding, 'activate');
-        return '/onboarding?step=activate';
-      }
-    },
-    'plan',
-  );
-}
-
-export async function activateSubscriptionAction() {
-  const r = await requireRestaurant();
-  await attempt('/onboarding?step=activate', async () => {
-    await startFirstPeriod(database(), r.id, r.email);
-    await advanceOnboarding(database(), r.id, r.onboarding, 'done');
-    return '/dashboard?welcome=1';
-  });
-}
-
-/** Owners may cancel or resume their own subscription; other statuses are set by the platform admin. */
-export async function ownerSubscriptionAction(form: FormData) {
-  const r = await requireRestaurant();
-  const status = field(form, 'status');
-  await attempt(
-    '/dashboard/subscription',
-    async () => await ownerSetSubscription(database(), r.id, status, r.email),
-    'subscription',
   );
 }
 

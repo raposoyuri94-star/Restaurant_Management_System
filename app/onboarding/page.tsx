@@ -2,12 +2,11 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireRestaurant } from '../../lib/auth';
 import { database, ONBOARDING_STEPS } from '../../lib/db';
-import { getHours, getSubscription } from '../../lib/booking';
-import { activeTables } from '../../lib/restaurants';
-import { planById, formatPrice } from '../../lib/plans';
-import { activateSubscriptionAction, logout } from '../actions';
+import { getHours } from '../../lib/booking';
+import { activeTables, advanceOnboarding } from '../../lib/restaurants';
+import { logout } from '../actions';
 import { Brand, Notices } from '../ui/Brand';
-import { ProfileForm, TablesEditor, HoursRulesForm, PlanPicker } from '../ui/setup';
+import { ProfileForm, TablesEditor, HoursRulesForm } from '../ui/setup';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Configure o seu restaurante' };
@@ -15,22 +14,23 @@ export const metadata = { title: 'Configure o seu restaurante' };
 const STEPS = [
   { id: 'profile', label: 'Perfil do restaurante' },
   { id: 'setup', label: 'Horários, mesas e regras' },
-  { id: 'plan', label: 'Escolher um plano' },
-  { id: 'activate', label: 'Activar' },
 ] as const;
 
 export default async function Onboarding({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   const r = await requireRestaurant();
   if (r.onboarding === 'done') redirect('/dashboard');
+  // Plans and activation are now arranged by contract with the Nexzo agency, so accounts that stopped there are finished.
+  if (r.onboarding === 'plan' || r.onboarding === 'activate') {
+    await advanceOnboarding(database(), r.id, r.onboarding, 'done');
+    redirect('/dashboard?welcome=1');
+  }
   const reached = ONBOARDING_STEPS.indexOf(r.onboarding);
   const asked = STEPS.findIndex((s) => s.id === query.step);
   const index = asked >= 0 && asked <= reached ? asked : reached;
   const step = STEPS[index].id;
   const db = database();
   const tables = await activeTables(db, r.id);
-  const sub = await getSubscription(db, r.id);
-  const plan = planById(sub?.plan);
 
   return (
     <div className="onboarding">
@@ -78,50 +78,6 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
               <TablesEditor tables={tables} back="/onboarding?step=setup" />
               <hr />
               <HoursRulesForm restaurant={r} hours={await getHours(db, r.id)} back="/onboarding?step=setup" submit="Guardar e continuar" />
-            </>
-          )}
-          {step === 'plan' && (
-            <>
-              <h1>Escolha o seu plano.</h1>
-              <p className="subtle">
-                Todos os planos incluem a página de reservas, o formulário para o site e o painel de gestão. Pode mudar de plano a qualquer
-                momento.
-              </p>
-              <Notices query={query} />
-              <PlanPicker current={sub?.plan} back="/onboarding?step=plan" submit="Continuar" tableCount={tables.length} />
-            </>
-          )}
-          {step === 'activate' && plan && (
-            <>
-              <h1>Active a sua subscrição.</h1>
-              <p className="subtle">Após a activação, a sua página fica disponível e os clientes podem reservar mesas.</p>
-              <Notices query={query} />
-              <dl className="summary wide">
-                <div>
-                  <dt>Restaurante</dt>
-                  <dd>{r.name}</dd>
-                </div>
-                <div>
-                  <dt>Plano</dt>
-                  <dd>
-                    {plan.name} · <Link href="/onboarding?step=plan">alterar</Link>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Preço</dt>
-                  <dd>{formatPrice(plan.price)} / mês</dd>
-                </div>
-                <div>
-                  <dt>Mesas</dt>
-                  <dd>
-                    {tables.length} de {plan.tables}
-                  </dd>
-                </div>
-              </dl>
-              <form action={activateSubscriptionAction} className="actions">
-                <button>Activar subscrição</button>
-              </form>
-              <p className="fine">O primeiro mês é gratuito e não é cobrado nenhum pagamento nesta etapa. Antes da renovação, a Nexzo agency envia-lhe os dados de pagamento.</p>
             </>
           )}
         </section>

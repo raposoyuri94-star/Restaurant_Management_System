@@ -26,7 +26,6 @@ export function WorkspaceNavigation({ bookingUrl, logoutForm, mobile = false }: 
   const manage = [
     { href: '/dashboard/menu', name: 'Menu' },
     { href: '/dashboard/settings', name: 'Definições' },
-    { href: '/dashboard/subscription', name: 'Subscrição' },
   ];
   const accountActive = manage.some(link => link.href === pathname);
   const current = (href: string) => (pathname === href ? 'page' : undefined);

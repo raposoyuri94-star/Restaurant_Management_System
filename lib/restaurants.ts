@@ -162,7 +162,7 @@ export async function addTable(db: Database, restaurantId: number, name: string,
     const plan = planById((await getSubscription(db, restaurantId))?.plan);
     const count = (await activeTables(db, restaurantId)).length;
     if (plan && count >= plan.tables)
-      throw new UserError(`O seu plano ${plan.name} inclui até ${plan.tables} mesas. Mude de plano para adicionar mais.`);
+      throw new UserError(`O seu plano ${plan.name} inclui até ${plan.tables} mesas. Contacte a Nexzo agency para aumentar o limite.`);
     await db.prepare('INSERT INTO tables(restaurant_id,name,capacity) VALUES(?,?,?)').run(restaurantId, name, capacity);
     await log(db, restaurantId, actor, 'table.added', `${name} · ${capacity} lugares`);
   }, restaurantId);
@@ -317,33 +317,6 @@ export async function setSubscriptionStatus(db: Database, restaurantId: number, 
       await db.prepare('UPDATE subscriptions SET status=?,updated_at=? WHERE restaurant_id=?').run(status, now, restaurantId);
     }
     if (sub.status !== status) await log(db, restaurantId, actor, `subscription.${status}`, planById(sub.plan)?.name || sub.plan);
-  }, restaurantId);
-}
-
-/** The owner's first activation: one free month, then the platform admin records each payment. */
-export async function startFirstPeriod(db: Database, restaurantId: number, actor: string) {
-  return db.transaction(async (db) => {
-    const sub = await getSubscription(db, restaurantId);
-    if (!sub) throw new UserError('Escolha primeiro um plano.');
-    if (sub.status === 'active') return;
-    if (sub.status !== 'inactive' || sub.started_at)
-      throw new UserError('A sua subscrição precisa de ser renovada. Contacte a Nexzo agency para a reactivar.');
-    await setSubscriptionStatus(db, restaurantId, 'active', actor);
-  }, restaurantId);
-}
-
-/** Owners may cancel, and may undo a cancellation while the current period lasts. */
-export async function ownerSetSubscription(db: Database, restaurantId: number, status: string, actor: string) {
-  return db.transaction(async (db) => {
-    const sub = await getSubscription(db, restaurantId);
-    if (!sub) throw new UserError('Escolha primeiro um plano.');
-    if (status === 'cancelled') {
-      if (sub.status !== 'active') throw new UserError('Só é possível cancelar uma subscrição activa.');
-    } else if (status === 'active') {
-      if (sub.status !== 'cancelled' || (sub.renews_at ?? 0) <= Date.now())
-        throw new UserError('O período pago terminou. Contacte a Nexzo agency para reactivar a subscrição.');
-    } else throw new UserError('Estado de subscrição desconhecido.');
-    await setSubscriptionStatus(db, restaurantId, status, actor);
   }, restaurantId);
 }
 

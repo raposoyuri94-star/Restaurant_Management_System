@@ -1,6 +1,5 @@
-import { saveProfileAction, saveSetupAction, addTableAction, removeTableAction, setTableOnlineAction, choosePlanAction } from '../actions';
+import { saveProfileAction, saveSetupAction, addTableAction, removeTableAction, setTableOnlineAction } from '../actions';
 import { WEEKDAYS } from '../../lib/booking';
-import { plans, formatPrice } from '../../lib/plans';
 import type { Hours, PublicRestaurant, Table } from '../../lib/db';
 
 export function ProfileForm({ restaurant, back, submit }: { restaurant: PublicRestaurant; back: string; submit: string }) {
@@ -98,30 +97,6 @@ export function HoursRulesForm({ restaurant, hours, back, submit }: { restaurant
           </label>
         </div>
       </fieldset>
-      <div className="actions"><button>{submit}</button></div>
-    </form>
-  );
-}
-
-export function PlanPicker({ current, back, submit, tableCount }: { current?: string; back: string; submit: string; tableCount: number }) {
-  return (
-    <form action={choosePlanAction} className="stack">
-      <input type="hidden" name="back" value={back} />
-      <div className="plans" role="radiogroup" aria-label="Plano de subscrição">
-        {plans.map((p, i) => {
-          const tooSmall = tableCount > p.tables;
-          return (
-            <label key={p.id} className={`plan ${tooSmall ? 'disabled' : ''}`}>
-              <input type="radio" name="plan" value={p.id} defaultChecked={current ? current === p.id : i === 1} disabled={tooSmall} required />
-              <span className="plan-name">{p.name}{i === 1 && <em>Popular</em>}</span>
-              <span className="plan-price"><strong>{formatPrice(p.price)}</strong> / mês</span>
-              <span className="plan-blurb">{p.blurb}</span>
-              <ul>{p.features.map(f => <li key={f}>{f}</li>)}</ul>
-              {tooSmall && <small>Tem {tableCount} mesas.</small>}
-            </label>
-          );
-        })}
-      </div>
       <div className="actions"><button>{submit}</button></div>
     </form>
   );

@@ -1,19 +1,15 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireRestaurant } from '../../lib/auth';
 import { database } from '../../lib/db';
 import { getSubscription } from '../../lib/booking';
-import { planById } from '../../lib/plans';
 import { logout } from '../actions';
 import { Brand, Credit } from '../ui/Brand';
 import { WorkspaceNavigation } from '../ui/WorkspaceNavigation';
-import { subscriptionLabel } from '../../lib/locale';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const r = await requireRestaurant();
   if (r.onboarding !== 'done') redirect('/onboarding');
   const sub = await getSubscription(database(), r.id);
-  const plan = planById(sub?.plan);
   return (
     <div className="workspace restaurant-workspace">
       <a className="skip-link" href="#workspace-content">
@@ -26,7 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <span className="avatar">{r.name.slice(0, 1).toUpperCase()}</span>
           <div>
             <strong>{r.name}</strong>
-            <small>{plan ? `Plano ${plan.name}` : 'Sem plano'}</small>
+            <small>{sub?.status === 'active' ? 'Reservas online activas' : 'Reservas online pausadas'}</small>
           </div>
         </div>
         <WorkspaceNavigation bookingUrl={`/book/${r.slug}`} />
@@ -45,8 +41,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         )}
         {r.status === 'active' && sub?.status !== 'active' && (
           <p className="banner warning" role="alert">
-            A sua subscrição está {subscriptionLabel(sub?.status).toLowerCase()}, por isso as reservas online estão pausadas.{' '}
-            <Link href="/dashboard/subscription">Gerir subscrição</Link>
+            {sub?.started_at
+              ? 'As reservas online estão pausadas. Contacte a Nexzo agency para as reactivar.'
+              : 'As reservas online ficam activas quando a Nexzo agency activar o seu contrato. Pode já preparar tudo.'}
           </p>
         )}
         {children}
