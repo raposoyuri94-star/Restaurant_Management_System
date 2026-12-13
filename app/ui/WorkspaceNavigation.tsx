@@ -32,7 +32,7 @@ export function WorkspaceNavigation({ bookingUrl, logoutForm, mobile = false }: 
     { href: serviceUrl('tables'), name: 'Mesas', icon: 'tables' as const, active: tableView, description: 'Ocupação e disponibilidade' },
     { href: '/dashboard/website', name: 'Ligar ao site', icon: 'website' as const, active: pathname === '/dashboard/website', description: 'Formulário e link de reservas' },
   ];
-  const accountActive = ['/dashboard/settings', '/dashboard/subscription'].includes(pathname);
+  const accountActive = ['/dashboard/menu', '/dashboard/settings', '/dashboard/subscription'].includes(pathname);
   return <nav className={mobile ? 'mobile-navigation' : 'desktop-navigation'} aria-label={mobile ? 'Navegação rápida' : 'Painel do restaurante'}>
     {links.map(link => <Link key={link.name} href={link.href} className={link.active ? 'selected' : undefined} aria-current={link.active ? 'page' : undefined}>
       <NavigationIcon name={link.icon}/><span><strong>{link.name}</strong>{!mobile && <small>{link.description}</small>}</span>
@@ -41,6 +41,7 @@ export function WorkspaceNavigation({ bookingUrl, logoutForm, mobile = false }: 
       <summary className={accountActive ? 'selected' : undefined}><NavigationIcon name="more"/><span>Mais</span></summary>
       <div className="mobile-more-panel">
         <strong>Gerir restaurante</strong>
+        <Link href="/dashboard/menu" aria-current={pathname === '/dashboard/menu' ? 'page' : undefined}>Menu do restaurante</Link>
         <Link href="/dashboard/settings" aria-current={pathname === '/dashboard/settings' ? 'page' : undefined}>Definições do restaurante</Link>
         <Link href="/dashboard/subscription" aria-current={pathname === '/dashboard/subscription' ? 'page' : undefined}>Plano e subscrição</Link>
         <a href={bookingUrl} target="_blank" rel="noreferrer">Ver página dos clientes ↗</a>
@@ -48,6 +49,7 @@ export function WorkspaceNavigation({ bookingUrl, logoutForm, mobile = false }: 
       </div>
     </details> : <>
       <p className="navigation-group">Restaurante</p>
+      <Link href="/dashboard/menu" className={pathname === '/dashboard/menu' ? 'selected' : undefined} aria-current={pathname === '/dashboard/menu' ? 'page' : undefined}><NavigationIcon name="reservations"/><span><strong>Menu</strong><small>Pratos, preços e disponibilidade</small></span></Link>
       <Link href="/dashboard/settings" className={pathname === '/dashboard/settings' ? 'selected' : undefined} aria-current={pathname === '/dashboard/settings' ? 'page' : undefined}><NavigationIcon name="settings"/><span><strong>Definições</strong><small>Perfil, horários e regras</small></span></Link>
       <Link href="/dashboard/subscription" className={pathname === '/dashboard/subscription' ? 'selected' : undefined} aria-current={pathname === '/dashboard/subscription' ? 'page' : undefined}>Plano e subscrição</Link>
       <a href={bookingUrl} target="_blank" rel="noreferrer">Ver página dos clientes ↗</a>

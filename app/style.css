@@ -586,6 +586,15 @@ button:active, .button:active { transform: scale(.97); }
   .restaurant-workspace button, .restaurant-workspace .button, .restaurant-workspace .assign select { min-height: 44px; }
 }
 
+.menu-publish, .menu-category-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.menu-publish .subtle { margin-bottom: 0; }
+.menu-category-heading > label { flex: 1; min-width: min(100%, 220px); }
+.menu-item-editor { border-top: 1px solid var(--line); margin: 12px 0; }
+.menu-item-editor summary { display: flex; gap: 12px; justify-content: space-between; padding: 16px 0; cursor: pointer; min-height: 48px; }
+.menu-item-editor summary span { color: var(--muted); font-size: 13px; text-align: right; }
+.menu-item-editor .stack { padding-bottom: 20px; }
+@media(max-width: 600px) { .menu-publish .actions { width: 100%; } .menu-publish .actions button { flex: 1; } .menu-item-editor summary { flex-wrap: wrap; } }
+
 /* ---------- Restaurant-branded booking page, embed and pop-up ---------- */
 /* .themed gets its colours, corners and fonts from lib/brand.ts brandVars(). */
 .themed { font-family: var(--font-body); color: var(--ink); }
