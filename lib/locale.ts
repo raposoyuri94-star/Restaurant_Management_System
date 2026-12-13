@@ -15,7 +15,7 @@ export const activityGroups: Record<string, string> = {
   restaurant: 'Restaurantes', subscription: 'Subscrições', reservation: 'Reservas', table: 'Mesas',
 };
 const events: Record<string, string> = {
-  'restaurant.signed_up': 'Restaurante registado', 'restaurant.profile_updated': 'Perfil actualizado',
+  'restaurant.signed_up': 'Restaurante registado', 'restaurant.created_by_admin': 'Conta criada pela Nexzo agency', 'restaurant.profile_updated': 'Perfil actualizado',
   'restaurant.setup_updated': 'Configuração actualizada', 'restaurant.brand_updated': 'Botão e página de reservas personalizados', 'restaurant.suspended': 'Restaurante suspenso',
   'restaurant.reactivated': 'Restaurante reactivado', 'subscription.plan_chosen': 'Plano escolhido',
   'subscription.plan_changed': 'Plano alterado', 'subscription.active': 'Subscrição activa',

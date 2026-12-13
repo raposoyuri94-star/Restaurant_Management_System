@@ -31,7 +31,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<Re
         ) : (
           <>
             <h1 className="spaced">Este link já não é válido</h1>
-            <p className="subtle">Os links para redefinir a palavra-passe funcionam uma vez, durante 1 hora.</p>
+            <p className="subtle">Cada link funciona uma só vez e expira passado algum tempo. Peça um novo link com o seu email.</p>
             {query.error && <p role="alert" className="notice error">{query.error}</p>}
             <p><Link className="button" href="/?mode=forgot">Pedir um novo link</Link></p>
           </>

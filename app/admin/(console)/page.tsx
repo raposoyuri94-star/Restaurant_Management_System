@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { requireAdmin } from '../../../lib/auth';
 import { database } from '../../../lib/db';
 import { today, addDays, expireSubscriptions } from '../../../lib/booking';
-import { planById } from '../../../lib/plans';
-import { setRestaurantStatusAction } from '../actions';
+import { planById, plans, formatPrice } from '../../../lib/plans';
+import { setRestaurantStatusAction, adminCreateRestaurantAction } from '../actions';
+import { CopyButton } from '../../ui/client';
 import { subscriptionLabel, accountLabel, onboardingLabel } from '../../../lib/locale';
 
 export const dynamic = 'force-dynamic';
@@ -67,6 +68,29 @@ export default async function AdminRestaurants({ searchParams }: { searchParams:
           Restaurante actualizado.
         </p>
       )}
+      {query.error && (
+        <p className="notice error" role="alert">
+          {query.error}
+        </p>
+      )}
+      {query.created && query.sent && (
+        <p className="notice success" role="status">
+          Conta de {query.created} criada. Enviámos-lhe um email com o link para escolher a palavra-passe (válido durante 7 dias).
+        </p>
+      )}
+      {query.created && query.link && (
+        <section className="panel">
+          <h2>Conta de {query.created} criada</h2>
+          <p className="subtle">
+            O email não foi enviado. Envie este link ao restaurante por WhatsApp ou SMS: serve para escolher a palavra-passe, funciona uma vez e
+            é válido durante 7 dias. Não volta a ser mostrado; se se perder, o restaurante pode pedir outro em «Esqueceu-se da palavra-passe?».
+          </p>
+          <div className="code-block inline">
+            <code>{query.link}</code>
+            <CopyButton text={query.link} label="Copiar link" />
+          </div>
+        </section>
+      )}
       <section className="stats">
         <div>
           <span>Restaurantes</span>
@@ -92,6 +116,44 @@ export default async function AdminRestaurants({ searchParams }: { searchParams:
           <small>Últimos 30 dias e futuras</small>
         </div>
       </section>
+      <details className="panel add-restaurant" open={!!query.error || undefined}>
+        <summary>＋ Adicionar restaurante</summary>
+        <p className="subtle">
+          Para um restaurante com contrato assinado. A conta é criada com o email do restaurante, que recebe um link para escolher a
+          palavra-passe e configurar o resto.
+        </p>
+        <form action={adminCreateRestaurantAction} className="stack">
+          <div className="form-row">
+            <label>
+              Nome do restaurante
+              <input name="name" required maxLength={100} />
+            </label>
+            <label>
+              Email do restaurante
+              <input name="email" type="email" required maxLength={254} autoComplete="off" />
+            </label>
+          </div>
+          <div className="form-row">
+            <label>
+              Plano do contrato
+              <select name="plan" defaultValue="starter">
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {formatPrice(p.price)} / mês · até {p.tables} mesas
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" name="activate" defaultChecked />
+              Activar já as reservas online (30 dias)
+            </label>
+          </div>
+          <div className="actions">
+            <button>Criar conta e enviar link</button>
+          </div>
+        </form>
+      </details>
       <section className="panel">
         <form className="toolbar">
           <label>

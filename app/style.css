@@ -712,3 +712,9 @@ button:active, .button:active { transform: scale(.97); }
   .time-jump select, .booking-search input { font-size: 16px; }
   .embed-preview { height: 600px; }
 }
+
+/* admin: add restaurant */
+.add-restaurant > summary { cursor: pointer; font-weight: 700; list-style: none; }
+.add-restaurant > summary::-webkit-details-marker { display: none; }
+.add-restaurant[open] > summary { margin-bottom: 8px; }
+.add-restaurant .check { align-self: end; padding-bottom: 12px; }

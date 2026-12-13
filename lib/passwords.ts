@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { UserError, hash, verify, log } from './db.ts';
 
 const RESET_LIFETIME = 60 * 60_000; // one hour
+export const INVITE_LIFETIME = 7 * 24 * 60 * 60_000; // a week, for accounts the Nexzo agency creates
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 const validToken = (token: string) => /^[a-f0-9]{64}$/.test(token);
 
@@ -11,9 +12,9 @@ export function validateNewPassword(password: string, confirm: string) {
   if (password !== confirm) throw new UserError('As duas palavras-passe não são iguais.');
 }
 
-/** Creates a one-hour reset link token for the account with this email, replacing earlier ones.
+/** Creates a reset link token (one hour by default) for the account with this email, replacing earlier ones.
  *  Returns nothing for unknown emails; callers show the same message either way. */
-export async function createPasswordReset(db: Database, email: string, now = Date.now()) {
+export async function createPasswordReset(db: Database, email: string, now = Date.now(), lifetime = RESET_LIFETIME) {
   const account = (await db.prepare('SELECT id,name,email FROM restaurants WHERE email=?').get(email.trim().toLowerCase())) as
     { id: number; name: string; email: string } | undefined;
   if (!account) return undefined;
@@ -22,7 +23,7 @@ export async function createPasswordReset(db: Database, email: string, now = Dat
     await tx.prepare('DELETE FROM password_resets WHERE restaurant_id=? OR expires<=?').run(account.id, now);
     await tx
       .prepare('INSERT INTO password_resets(token_hash,restaurant_id,expires,created_at) VALUES(?,?,?,?)')
-      .run(digest(token), account.id, now + RESET_LIFETIME, now);
+      .run(digest(token), account.id, now + lifetime, now);
     await log(tx, account.id, account.email, 'restaurant.password_reset_requested');
   }, account.id);
   return { token, account };
@@ -81,6 +82,11 @@ export async function changePassword(db: Database, restaurantId: number, current
 export const passwordResetEmail = (name: string, link: string) => ({
   subject: 'Redefinir a palavra-passe da Nexzo Reservas',
   text: `Olá,\n\nPediu para redefinir a palavra-passe da conta do restaurante ${name} na Nexzo Reservas.\n\nAbra este link para escolher uma nova palavra-passe (válido durante 1 hora):\n${link}\n\nSe não fez este pedido, ignore este email. A sua palavra-passe não muda.\n\nNexzo Reservas`,
+});
+
+export const invitationEmail = (name: string, link: string, login: string) => ({
+  subject: `A conta do ${name} na Nexzo Reservas está pronta`,
+  text: `Olá,\n\nA Nexzo agency criou a conta do restaurante ${name} na Nexzo Reservas, o sistema de reservas online do seu restaurante.\n\nAbra este link para escolher a sua palavra-passe (válido durante 7 dias):\n${link}\n\nDepois entre em ${login} com este email para configurar o restaurante.\n\nNexzo Reservas`,
 });
 
 export const passwordChangedEmail = (name: string, link: string) => ({

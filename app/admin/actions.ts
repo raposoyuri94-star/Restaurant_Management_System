@@ -4,7 +4,10 @@ import { headers } from 'next/headers';
 import { isLimited, hit, clear, clientAddress, MINUTE } from '../../lib/rate-limit.ts';
 import { database, verify, log, message, UserError, type SubscriptionStatus } from '../../lib/db.ts';
 import { startSession, endSession, requireAdmin } from '../../lib/auth.ts';
-import { choosePlan, setSubscriptionStatus, recordPayment } from '../../lib/restaurants.ts';
+import { choosePlan, setSubscriptionStatus, recordPayment, createRestaurant } from '../../lib/restaurants.ts';
+import { createPasswordReset, invitationEmail, INVITE_LIFETIME } from '../../lib/passwords.ts';
+import { sendEmail, emailConfigured, appUrl } from '../../lib/email.ts';
+import { randomBytes } from 'node:crypto';
 import { isPlatformOwner } from '../../lib/platform-owner.ts';
 
 const field = (f: FormData, name: string) => String(f.get(name) ?? '').trim();
@@ -62,6 +65,35 @@ export async function adminSubscriptionAction(form: FormData) {
     }, id);
   } catch (e) {
     target = '/admin/subscriptions?error=' + encodeURIComponent(message(e, 'Não foi possível actualizar a subscrição.'));
+  }
+  redirect(target);
+}
+
+/** The Nexzo agency opens an account for a restaurant it signed. The owner gets a link to choose their own password. */
+export async function adminCreateRestaurantAction(form: FormData) {
+  const admin = await requireAdmin();
+  const actor = `admin:${admin.email}`;
+  const email = field(form, 'email').toLowerCase();
+  let target: string;
+  try {
+    const db = database();
+    const invite = await db.transaction(async (db) => {
+      // A random password nobody knows; the owner sets theirs from the link.
+      const id = await createRestaurant(db, { name: field(form, 'name'), email, password: randomBytes(32).toString('hex') });
+      await choosePlan(db, id, field(form, 'plan'), actor);
+      if (form.get('activate')) await setSubscriptionStatus(db, id, 'active', actor);
+      await log(db, id, actor, 'restaurant.created_by_admin');
+      return (await createPasswordReset(db, email, Date.now(), INVITE_LIFETIME))!;
+    });
+    const link = `${appUrl()}/reset?token=${invite.token}`;
+    const sent = emailConfigured()
+      ? await sendEmail({ to: email, ...invitationEmail(invite.account.name, link, `${appUrl()}/?mode=login`) })
+      : { ok: false as const, error: 'Email não configurado.', retry: false };
+    if (!sent.ok) console.error('Invitation email failed:', sent.error);
+    // Without email, the admin sends the link themselves (WhatsApp, SMS). It is shown once, on the next page.
+    target = '/admin?created=' + encodeURIComponent(invite.account.name) + (sent.ok ? '&sent=1' : '&link=' + encodeURIComponent(link));
+  } catch (e) {
+    target = '/admin?error=' + encodeURIComponent(message(e, 'Não foi possível criar o restaurante.'));
   }
   redirect(target);
 }
