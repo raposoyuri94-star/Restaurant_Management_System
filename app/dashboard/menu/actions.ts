@@ -4,7 +4,7 @@ import { requireRestaurant } from '../../../lib/auth';
 import { database, message, UserError } from '../../../lib/db';
 import { saveMenu } from '../../../lib/menu';
 
-export async function saveMenuAction(form: FormData) {
+export async function saveMenuAction(_state: { error: string }, form: FormData): Promise<{ error: string }> {
   const restaurant = await requireRestaurant();
   let target = '/dashboard/menu?saved=1';
   try {
@@ -16,7 +16,7 @@ export async function saveMenuAction(form: FormData) {
     await saveMenu(database(), restaurant.id, input, Number(form.get('revision')), publish, restaurant.email);
     target = '/dashboard/menu?saved=' + (publish ? 'published' : 'draft');
   } catch (error) {
-    target = '/dashboard/menu?error=' + encodeURIComponent(message(error, 'Não foi possível guardar o menu.'));
+    return { error: message(error, 'Não foi possível guardar o menu.') };
   }
   redirect(target);
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { Menu, MenuItem } from '../../lib/menu';
 import { saveMenuAction } from '../dashboard/menu/actions';
@@ -12,12 +12,20 @@ function SaveButtons() {
 export function MenuEditor({ initial, revision, published }: { initial: Menu; revision: number; published: boolean }) {
   const [menu, setMenu] = useState(initial);
   const [dirty, setDirty] = useState(false);
+  const [result, action] = useActionState(saveMenuAction, { error: '' });
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   // Dishes added in this visit stay open while they are filled in; typing the name must not fold the form away.
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const update = (next: Menu) => { setMenu(next); setDirty(true); };
   const changeItem = (categoryId: string, itemId: string, changes: Partial<MenuItem>) => update({ categories: menu.categories.map(c => c.id === categoryId ? { ...c, items: c.items.map(i => i.id === itemId ? { ...i, ...changes } : i) } : c) });
   const move = (index: number, delta: number) => { const categories = [...menu.categories]; [categories[index], categories[index + delta]] = [categories[index + delta], categories[index]]; update({ categories }); };
-  return <form action={saveMenuAction} className="menu-editor">
+  return <form action={action} className="menu-editor" onInvalidCapture={event => { const details = (event.target as HTMLElement).closest('details'); if (details) details.open = true; }}>
+    {result.error && <p role="alert" className="notice error">{result.error} As suas alterações continuam neste formulário.</p>}
     <input type="hidden" name="revision" value={revision} /><input type="hidden" name="menu" value={JSON.stringify(menu)} />
     <section className="panel menu-publish"><div><strong>{dirty ? 'Alterações por guardar' : published ? 'Menu publicado no site' : 'Menu ainda não publicado'}</strong><p className="subtle">Preços em MT. Os pratos indisponíveis ficam ocultos no site após publicar.</p></div><SaveButtons /></section>
     {!menu.categories.length && <section className="panel empty"><h2>Comece pela primeira categoria</h2><p>Por exemplo: pequeno-almoço, pratos principais ou bebidas.</p></section>}

@@ -1,0 +1,18 @@
+name: Production health
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check production database health
+        run: |
+          curl --fail --silent --show-error --retry 2 --max-time 25 https://reservas.nexzoagency.co/api/health | python3 -c 'import sys,json; assert json.load(sys.stdin)["status"] == "ok"'
+      - name: Check Bean published menu
+        run: |
+          curl --fail --silent --show-error --retry 2 --max-time 25 https://reservas.nexzoagency.co/api/menu/bean-coffeeshop-5a049e | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["currency"] == "MZN" and isinstance(d["categories"], list)'

@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <NavLink href="/admin" exact>Restaurantes</NavLink>
           <NavLink href="/admin/subscriptions">Subscrições</NavLink>
           <NavLink href="/admin/activity">Actividade da plataforma</NavLink>
+          <NavLink href="/admin/operations">Estado do serviço</NavLink>
         </nav>
         <div className="sidebar-bottom">
           <small className="subtle">{admin.email}</small>

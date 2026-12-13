@@ -1,5 +1,7 @@
 # Nexzo Reservations
 
+Pilot operations, encrypted backups and restore verification: [OPERATIONS.md](OPERATIONS.md).
+
 Restaurant booking software by Nexzo agency, built with Next.js, TypeScript and PostgreSQL. Requires Node.js 24.13+ and npm. See [deployment and data migration instructions](DEPLOYMENT.md).
 
 ## Run locally
