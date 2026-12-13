@@ -39,41 +39,30 @@ Restaurant accounts, password hashes, reservations, opening hours, plans, brandi
 
 Verify restaurant and reservation counts, log in with an existing account, and test a booking before switching your website links. Keep the original SQLite backup until you have verified the deployment. If PostgreSQL has already accepted new bookings, do not switch back to SQLite without reconciling those bookings.
 
-## Free online testing: Neon + Render
+## Production: Vercel + Neon
 
-The website on GitHub Pages can stay where it is. The Next.js app runs separately and connects to managed PostgreSQL.
+The Next.js app deploys from GitHub to Vercel; PostgreSQL stays in Neon and DNS stays at Spaceship.
 
-1. Create an empty PostgreSQL project in Neon and keep its connection URL private. Prefer the provider's pooled endpoint for app traffic and a direct endpoint for migrations/imports when recommended by the provider.
-2. Import your SQLite data from your computer into that empty database using the procedure above. For a fresh demo, run `npm run db:migrate` instead.
-3. Connect Render to the GitHub repository and select `main`. Use **New → Blueprint** to load `render.yaml`, or create a **Node Web Service** manually.
-4. Configure:
+1. Import this repository in Vercel with the Next.js preset and Node.js 24.x. Use the default install, build and startup settings.
+2. Add production environment variables:
 
 | Setting | Value |
 | --- | --- |
-| Node version | `24.13.0` |
-| Build command | `npm ci && npm run build` |
-| Start command | `npm run db:migrate && npm start -- --hostname 0.0.0.0` |
-| Health path | `/api/health` |
-| `DATABASE_URL` | Provider's PostgreSQL connection URL, including its TLS settings |
-| `APP_URL` | Actual public HTTPS origin, e.g. `https://your-service.onrender.com` |
-| `TZ` | `Africa/Maputo` for the current Mozambique-only setup |
-| `PLATFORM_OWNER_EMAIL` | Your owner email. Only this account can access platform administration. |
-| `RESEND_API_KEY` | API key from Resend (see *Email* below). |
-| `EMAIL_FROM` | Sender on your verified domain, e.g. `Nexzo Reservas <reservas@nexzo.co.mz>` |
+| `DATABASE_URL` | Neon pooled PostgreSQL URL, including the provider's TLS settings |
+| `APP_URL` | `https://reservas.nexzoagency.co` |
+| `PLATFORM_OWNER_EMAIL` | Your platform owner email |
+| `TZ` | `Africa/Maputo` |
+| `RESEND_API_KEY` | Private Resend sending key |
+| `EMAIL_FROM` | Sender address on the exact domain verified in Resend |
 
-5. Deploy, set `APP_URL` to the assigned address, then redeploy if needed. The app starts only after migrations succeed. Next.js reads the hosting provider's `PORT` automatically.
-6. Create a platform admin, if needed, from your computer using the same remote `DATABASE_URL`:
+3. Apply `npm run db:migrate` against the intended database before releasing code that requires a new migration. This command reads `DATABASE_URL` from the process environment or Next.js environment files; `.env.neon` is not loaded automatically. Migrations are not run automatically by Vercel's default build.
+4. Deploy and check `/api/health` returns `{"status":"ok"}`. Test login and booking on the generated Vercel address.
+5. Add the custom domain in Vercel, then copy its required DNS record into Spaceship. Preserve Resend's email authentication records.
+6. Redeploy after changing environment variables. Test a reservation, its dashboard entry, confirmation email and password recovery.
 
-```sh
-npm run admin:create -- you@example.com "a-unique-long-password"
-```
+Create the platform owner account using `npm run admin:create -- <owner-email> <password>` in a private terminal configured for the same database. The email must match `PLATFORM_OWNER_EMAIL`; passwords must contain 12?128 characters. Never commit credentials or paste them into issue reports.
 
-Use the exact email configured in `PLATFORM_OWNER_EMAIL`. Administration is disabled when that setting is absent; other admin records or old sessions do not grant access.
-
-7. Sign in, check the restaurant setup, then copy the button or iframe code from **Ligar ao site** into the Bean website. Remove the temporary `trycloudflare.com` links.
-8. Make a test reservation from the website. Confirm it in the dashboard, restart/redeploy the app, and confirm it is still saved.
-
-Free hosting has limits: Render sleeps while idle and can take time to wake. Monitor Neon usage limits. These plans are for evaluation, not a promise of restaurant service availability.
+Vercel Hobby is restricted to personal, non-commercial use. Review the provider's current plan terms before selling access. Configure database backups and verify a restore before accepting real bookings.
 
 ## Data integrity and operations
 
@@ -82,9 +71,9 @@ Free hosting has limits: Render sleeps while idle and can take time to wake. Mon
 - Schema migrations have checksums, run atomically, and use a PostgreSQL advisory lock so multiple startups cannot apply them simultaneously. Add a new SQL file to change a deployed schema; never edit an already applied migration.
 - Use your provider's backups or `pg_dump`, and test restore procedures. Keep production and test databases separate. `npm test` starts an isolated PostgreSQL instance and never reads `.env.local` or production data.
 - Configure monitoring for `/api/health` and application errors. Rotate credentials if exposed, and restrict database network access where the provider supports it.
-- Before taking real customers: add abuse protection, password recovery, email delivery, payment verification and restaurant-specific time zones. All restaurants currently share the server time zone. Subscription activation still does not charge a payment, and notification emails are queued but not sent.
+- Login throttling, password recovery and Resend delivery are implemented. Throttling is in memory and is not shared across Vercel instances. Before scaling, add shared abuse protection, payment verification and restaurant-specific time zones. Subscription activation does not charge a payment.
 
-References: [node-postgres transactions](https://node-postgres.com/features/transactions), [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app), [Render Next.js deployment](https://render.com/docs/deploy-nextjs-app), [Render free limits](https://render.com/docs/free).
+References: [node-postgres transactions](https://node-postgres.com/features/transactions), [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app), [Vercel Next.js deployment](https://vercel.com/docs/frameworks/full-stack/nextjs).
 
 ## Private local database viewer
 
@@ -103,7 +92,7 @@ The app sends email through [Resend](https://resend.com) (free for 3,000 emails 
 
 1. Create a Resend account and add your domain under **Domains** (e.g. `nexzo.co.mz`). Add the DNS records Resend shows at your domain provider and wait until the domain is **Verified**. Without a verified domain, Resend only delivers to your own address.
 2. Under **API Keys**, create a key with *Sending access*. Keep it private.
-3. Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on the verified domain) on Render, and in `.env.local` for local testing. `APP_URL` must be the public HTTPS address, because password reset links use it.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on the verified domain) in Vercel, and in `.env.local` for local testing. `APP_URL` must be the public HTTPS address, because password reset links use it.
 
 What gets sent:
 

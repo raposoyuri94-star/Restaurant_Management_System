@@ -41,12 +41,12 @@ Online booking runs only when the restaurant is active, onboarding is complete, 
 - `APP_URL`: public origin used in the embed snippet (default: derived from the request).
 - Plan names, prices (MZN) and table limits live in `lib/plans.ts`.
 
-## Not built yet
+## Current limitations
 
-- **Email delivery:** guest confirmations are written to the `notifications` table with status `queued`. Nothing sends them yet; connect an email provider that processes queued rows.
+- **Email delivery:** Resend sends confirmations and password resets when configured. Check delivery status before onboarding customers.
 - **Payments:** activating a subscription records it as active without charging. Billing (e.g. M-Pesa, card) must be added before charging customers.
 - **Guest self-service:** guests change or cancel by contacting the restaurant.
-- **Accounts:** no password reset, email verification, staff roles or rate limiting.
+- **Accounts:** password reset and login throttling are implemented. Email verification and staff roles are not implemented; throttling is in memory per app instance.
 - **Time zones:** dates and times use the server's local calendar. Set restaurant time zones before serving restaurants in different zones.
 
 The runtime uses PostgreSQL with pooled connections and restaurant-scoped transaction locks. The original SQLite file can be imported once into an empty PostgreSQL database using `npm run db:import-sqlite -- data/gather.sqlite`. The importer leaves the source unchanged and preserves accounts and reservations. Read [DEPLOYMENT.md](DEPLOYMENT.md) before deploying or importing data.
